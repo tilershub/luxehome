@@ -225,6 +225,19 @@ export async function getProjects(opts: { featured?: boolean; designId?: string 
   return (data ?? []) as LuxeProject[];
 }
 
+/** Gallery image URLs per project id, for the image sitemap. */
+export async function getProjectGalleryImages(): Promise<Map<string, string[]>> {
+  const c = sb();
+  const out = new Map<string, string[]>();
+  if (!c) return out;
+  const { data } = await c.from('lx_project_gallery').select('project_id,image_url,sort_order').order('sort_order');
+  for (const row of (data ?? []) as Array<{ project_id: string; image_url: string | null }>) {
+    if (!row.image_url) continue;
+    out.set(row.project_id, [...(out.get(row.project_id) ?? []), row.image_url]);
+  }
+  return out;
+}
+
 export async function getProjectBySlug(slug: string): Promise<ProjectFull | null> {
   const c = sb();
   if (!c) return null;

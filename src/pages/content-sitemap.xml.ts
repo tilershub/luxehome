@@ -4,29 +4,51 @@ export const prerender = false;
 
 import type { APIRoute } from 'astro';
 import { getPublishedPosts } from '../lib/luxe-blog';
-import { getProjects, getShopFixtures } from '../lib/luxe';
+import { getProjects, getShopFixtures, getProjectGalleryImages } from '../lib/luxe';
 
 const SITE = 'https://luxehome.lk';
 
-const entry = (path: string, lastmod?: string | null) =>
-  `<url><loc>${SITE}${path}</loc>${lastmod ? `<lastmod>${new Date(lastmod).toISOString()}</lastmod>` : ''}</url>`;
+const xml = (value: string) =>
+  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+const absolute = (url: string) => (/^https?:\/\//i.test(url) ? url : `${SITE}/${url.replace(/^\//, '')}`);
+
+/* Google Images is a large share of "bathroom" searches, so each page also
+   lists the photos it shows (image sitemap extension, max 1,000 per URL). */
+const entry = (path: string, lastmod?: string | null, images: Array<string | null | undefined> = []) => {
+  const unique = [...new Set(images.filter((u): u is string => Boolean(u)).map(absolute))].slice(0, 1000);
+  const imageTags = unique.map((u) => `<image:image><image:loc>${xml(u)}</image:loc></image:image>`).join('');
+  return `<url><loc>${SITE}${path}</loc>${lastmod ? `<lastmod>${new Date(lastmod).toISOString()}</lastmod>` : ''}${imageTags}</url>`;
+};
+
+const markdownImages = (markdown: string | null | undefined) =>
+  [...(markdown ?? '').matchAll(/!\[[^\]]*\]\(([^)\s]+)/g)].map((m) => m[1]);
 
 export const GET: APIRoute = async () => {
-  const [posts, projects, products] = await Promise.all([
+  const [posts, projects, products, gallery] = await Promise.all([
     getPublishedPosts(),
     getProjects(),
     getShopFixtures(),
+    getProjectGalleryImages(),
   ]);
 
   // The regular Astro sitemap already owns fixed routes. This sitemap lists
   // only genuinely published project case studies, published articles and shop pages.
-  const dynamicEntries: Array<{ path: string; lastmod?: string | null }> = [
+  const dynamicEntries: Array<{ path: string; lastmod?: string | null; images?: Array<string | null | undefined> }> = [
     ...projects
       .filter((project) => project.published && (project.project_status === 'completed' || project.project_status === 'in_progress'))
-      .map((project) => ({ path: `/projects/${project.slug}` })),
+      .map((project) => ({
+        path: `/projects/${project.slug}`,
+        images: [
+          project.after_image_url,
+          project.before_image_url,
+          ...((project as { before_image_urls?: string[] | null }).before_image_urls ?? []),
+          ...(gallery.get(project.id) ?? []),
+        ],
+      })),
     ...posts
       .filter((post) => post.include_in_sitemap)
-      .map((post) => ({ path: `/blog/${post.slug}`, lastmod: post.updated_at })),
+      .map((post) => ({ path: `/blog/${post.slug}`, lastmod: post.updated_at, images: [post.cover_image, ...markdownImages(post.content)] })),
     ...products
       .filter((product) => Boolean(product.slug))
       .map((product) => ({ path: `/shop/${product.slug}` })),
@@ -39,11 +61,11 @@ export const GET: APIRoute = async () => {
       seen.add(path);
       return true;
     })
-    .map(({ path, lastmod }) => entry(path, lastmod))
+    .map(({ path, lastmod, images }) => entry(path, lastmod, images))
     .join('');
 
   return new Response(
-    `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`,
+    `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">${urls}</urlset>`,
     {
       headers: {
         'Content-Type': 'application/xml; charset=utf-8',
