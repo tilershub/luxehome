@@ -26,7 +26,7 @@ export default defineConfig({
       // the sitemap wastes crawl budget and Search Console flags it.
       filter: (page) => !page.includes('/admin') && ![
         '/cart', '/thank-you', '/start', '/designs', '/whole-home-planner', '/design-recommendation',
-        '/bathroom-designs', '/kitchen-designs', '/floor-designs', '/staircase-designs', '/404',
+        '/kitchen-designs', '/floor-designs', '/staircase-designs', '/404',
       ].some((path) => page.replace(/\/$/, '').endsWith(path)),
     }),
   ],
