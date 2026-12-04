@@ -5,10 +5,10 @@ import InspectionBookingForm from '../components/luxe/InspectionBookingForm.astr
 import { PROJECT_INITIATION } from '../lib/luxe-config';
 import { PROJECT_INITIATION_FAQ } from '../lib/luxe-pages';
 ---
-<LuxeLayout title="Discuss Your Bathroom Renovation | BathSpace by LUXEhome" description="Start with a free conversation about your premium bathroom renovation in Sri Lanka. Our LKR 30,000 per-bathroom package includes a site visit, layout, 3D images, walkthrough and detailed quotation.">
+<LuxeLayout title="Discuss Your Bathroom Renovation | BathSpace by LUXEhome" description="Start with a free conversation about your premium bathroom renovation in Sri Lanka. A LKR 10,000 site visit includes measurements, a layout plan and a quotation. 3D design is included after the renovation is confirmed.">
   <section class="enquiry-intro"><p class="lx-eyebrow">Your bathroom starts here</p><h1>Let’s plan your bathroom renovation.</h1><p>Tell us about the bathroom you would like to transform. Whether you live in Sri Lanka or overseas, your first conversation is free. You do not need drawings or measurements to enquire.</p></section>
   <section class="enquiry-form"><InspectionBookingForm /></section>
-  <section class="enquiry-package"><p class="lx-eyebrow">One package · one bathroom</p><h2>Site visit, design &amp; quotation · LKR {PROJECT_INITIATION.amount.toLocaleString('en-LK')}</h2><ul>{PROJECT_INITIATION.includes.map(item=><li>{item}</li>)}</ul><p>{PROJECT_INITIATION.credit}</p><p>{PROJECT_INITIATION.delivery}</p></section>
+  <section class="enquiry-package"><p class="lx-eyebrow">After your free conversation</p><h2>{PROJECT_INITIATION.title} · LKR {PROJECT_INITIATION.amount.toLocaleString('en-LK')}</h2><ul>{PROJECT_INITIATION.includes.map(item=><li>{item}</li>)}</ul><p>{PROJECT_INITIATION.design}</p></section>
   <section class="enquiry-faq"><h2>Questions before you start</h2>{PROJECT_INITIATION_FAQ.map(item=><details><summary>{item.title}</summary><p>{item.copy}</p></details>)}</section>
 </LuxeLayout>
 <style>

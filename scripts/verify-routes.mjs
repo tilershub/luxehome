@@ -21,7 +21,7 @@ const ssrRoutes = [
   '/', '/designs', '/designs/[slug]', '/projects', '/projects/[slug]',
   '/bathroom-designs', '/kitchen-designs', '/staircase-designs', '/floor-designs',
   '/shop', '/shop/[slug]', '/blog', '/blog/[slug]', '/[page]',
-  '/team', '/contact', '/book-site-inspection', '/start', '/design-recommendation', '/whole-home-planner', '/how-we-build',
+  '/team', '/contact', '/book-site-inspection', '/bathroom-renovation-gampaha', '/start', '/design-recommendation', '/whole-home-planner', '/how-we-build',
   '/content-sitemap.xml', '/api/meta-capi',
 ];
 

@@ -5,7 +5,7 @@ export const prerender = false;
 
 import LuxeLayout from '../../layouts/LuxeLayout.astro';
 import { getPublishedPosts, readingTime, excerptOf, formatPostDate } from '../../lib/luxe-blog';
-import { imageUrl } from '../../lib/luxe-config';
+import { PROJECT_INITIATION, imageUrl } from '../../lib/luxe-config';
 
 const posts = await getPublishedPosts();
 const categories = [...new Set(posts.map((post) => post.category).filter(Boolean))] as string[];
@@ -100,7 +100,7 @@ const [featured, ...rest] = filtered;
     <div>
       <p class="lx-eyebrow">From reading to planning</p>
       <h2>Ready to look at your own bathroom?</h2>
-      <p>Start with a free phone or WhatsApp conversation. If you decide to proceed, our LKR 30,000-per-bathroom package covers the site visit, measured design, 3D walkthrough and detailed quotation.</p>
+      <p>Start with a free phone or WhatsApp conversation. {PROJECT_INITIATION.copy} {PROJECT_INITIATION.design}</p>
     </div>
     <a href="/book-site-inspection">Discuss my bathroom — free</a>
   </section>

@@ -7,7 +7,7 @@ export const prerender = false;
 import { marked } from 'marked';
 import LuxeLayout from '../../layouts/LuxeLayout.astro';
 import { getPublishedPost, getPublishedPosts, readingTime, excerptOf, formatPostDate, faqItemsOf } from '../../lib/luxe-blog';
-import { imageUrl } from '../../lib/luxe-config';
+import { PROJECT_INITIATION, imageUrl } from '../../lib/luxe-config';
 import { breadcrumbSchema, faqSchema, ORG_ID } from '../../lib/seo';
 
 const { slug } = Astro.params;
@@ -80,7 +80,7 @@ const faqLd = faqItems.length ? JSON.stringify({ '@context': 'https://schema.org
       <div>
         <p class="lx-eyebrow">Apply this to your own home</p>
         <h2>Start with a measured plan.</h2>
-        <p>The LKR 30,000 project initiation turns this advice into a site visit, detailed design and complete construction proposal for your agreed project.</p>
+        <p>{PROJECT_INITIATION.copy} {PROJECT_INITIATION.design}</p>
       </div>
       <a href="/book-site-inspection">Start My Bathroom Project</a>
     </aside>

@@ -3,7 +3,7 @@ import type { CatalogueDesign } from '../../lib/luxe-catalogue';
 import type { Design } from '../../lib/luxe';
 import { SPACE_PRESENTATION } from '../../lib/luxe-catalogue';
 import { BATHROOM_COLLECTIONS, normalizeBathroomDesignIdentity } from '../../lib/bathroom-taxonomy';
-import { formatLKRM, waLink, formatArea } from '../../lib/luxe-config';
+import { PROJECT_INITIATION, formatLKRM, waLink, formatArea } from '../../lib/luxe-config';
 interface Props { space: CatalogueDesign['space']; designs: Design[]; }
 const { space, designs } = Astro.props;
 const presentation = SPACE_PRESENTATION[space];
@@ -70,7 +70,7 @@ const collections = space === 'bathrooms'
     <div>
       <p class="lx-eyebrow">Your {presentation.name.toLowerCase()}, fully resolved</p>
       <h2>{space === 'bathrooms' ? 'We will measure the room.' : 'Which design feels like home?'}</h2>
-      {space === 'bathrooms' && <p>No dimensions are required. Start with a free conversation. A site visit is included in the LKR 30,000 design and quotation package.</p>}
+      {space === 'bathrooms' && <p>No dimensions are required to enquire. Start with a free conversation. {PROJECT_INITIATION.copy} {PROJECT_INITIATION.design}</p>}
     </div>
     {space === 'bathrooms'
       ? <a href="/book-site-inspection">Discuss my bathroom</a>

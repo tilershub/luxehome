@@ -10,6 +10,17 @@ import AdminShell from '../../components/admin/AdminShell.astro';
     <div class="enq-stat"><strong id="enq-due">—</strong><span>Follow-ups due</span></div>
     <div class="enq-stat"><strong id="enq-active">—</strong><span>In progress</span></div>
   </div>
+  <section class="enq-panel enq-funnel" aria-labelledby="enq-funnel-heading">
+    <div class="enq-funnel-header">
+      <div>
+        <h2 id="enq-funnel-heading">Enquiries to paid site visits</h2>
+        <p>Website form enquiries only. Milestones count on their recorded dates in Sri Lanka time, even if the enquiry came in earlier. WhatsApp-only conversations are not counted here.</p>
+      </div>
+      <label>Reporting month <input type="month" id="enq-funnel-month" /></label>
+    </div>
+    <div id="enq-funnel-report" class="enq-funnel-report" aria-live="polite">Available after enquiries load.</div>
+    <p class="enq-funnel-help">Record a paid visit only after confirming payment. To work out cost per paid visit, divide campaign spend by paid visits attributed to that campaign for the same reporting period; ad spend is not connected here.</p>
+  </section>
   <section class="enq-panel" aria-label="Customer enquiries">
     <div class="enq-controls">
       <label class="enq-search">Search enquiries
@@ -24,6 +35,11 @@ import AdminShell from '../../components/admin/AdminShell.astro';
           <option value="due">Follow-ups due</option>
           <option value="completed">Completed</option>
           <option value="cancelled">Cancelled</option>
+        </select>
+      </label>
+      <label>Source
+        <select id="enq-source">
+          <option value="">All sources</option>
         </select>
       </label>
       <label>Budget
@@ -60,6 +76,7 @@ import AdminShell from '../../components/admin/AdminShell.astro';
 <script>
   import { createClient } from '@supabase/supabase-js';
   import { LUXE_SUPABASE_KEY, LUXE_SUPABASE_URL } from '../../lib/luxe-supabase';
+  import { enquiryFunnel, enquirySource, normalizeEnquiryPhone, parseFunnelDate, readFunnel, sriLankaDate, writeFunnel } from '../../lib/enquiry-funnel.mjs';
 
   type Enquiry = {
     id: string; name: string; phone: string; email: string | null;
@@ -70,6 +87,7 @@ import AdminShell from '../../components/admin/AdminShell.astro';
     preferred_date: string | null; preferred_time: string | null;
     bathroom_scope: string | null; budget_expectation: string | null;
     project_timing: string | null; lead_stage: string | null;
+    utm_source: string | null; utm_medium: string | null; utm_campaign: string | null;
   };
 
   const client = createClient(LUXE_SUPABASE_URL, LUXE_SUPABASE_KEY);
@@ -78,11 +96,16 @@ import AdminShell from '../../components/admin/AdminShell.astro';
   const pagination = document.getElementById('enq-pagination') as HTMLElement;
   const search = document.getElementById('enq-search') as HTMLInputElement;
   const filter = document.getElementById('enq-filter') as HTMLSelectElement;
+  const sourceFilter = document.getElementById('enq-source') as HTMLSelectElement;
+  const funnelMonth = document.getElementById('enq-funnel-month') as HTMLInputElement;
+  const funnelReport = document.getElementById('enq-funnel-report') as HTMLElement;
+  funnelMonth.value = sriLankaDate().slice(0, 7);
   const budgetFilter = document.getElementById('enq-budget') as HTMLSelectElement;
   const timingFilter = document.getElementById('enq-timing') as HTMLSelectElement;
   const order = document.getElementById('enq-order') as HTMLSelectElement;
   const refresh = document.getElementById('enq-refresh') as HTMLButtonElement;
   let enquiries: Enquiry[] = [];
+  let loaded = false;
   let openId: string | null = null;
   let page = 0;
   const perPage = 12;
@@ -95,11 +118,7 @@ import AdminShell from '../../components/admin/AdminShell.astro';
   }[c] || c));
 
   function sriLankaDay() {
-    const parts = new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Asia/Colombo', day: '2-digit', month: '2-digit', year: 'numeric'
-    }).formatToParts(new Date());
-    const part = (type: string) => parts.find(p => p.type === type)?.value || '';
-    return part('year') + '-' + part('month') + '-' + part('day');
+    return sriLankaDate();
   }
 
   function enquiryDate(value: string | null | undefined) {
@@ -150,16 +169,8 @@ import AdminShell from '../../components/admin/AdminShell.astro';
     return labels[value] || value || 'Not provided';
   }
 
-  function localPhone(value: string) {
-    const digits = String(value || '').replace(/\D/g, '');
-    if (digits.startsWith('94') && digits.length === 11) return digits;
-    if (digits.startsWith('0') && digits.length === 10) return '94' + digits.slice(1);
-    if (digits.length === 9) return '94' + digits;
-    return '';
-  }
-
   function whatsappUrl(item: Enquiry) {
-    const phone = localPhone(item.phone);
+    const phone = normalizeEnquiryPhone(item.phone);
     if (!phone) return '';
     const text = 'Hello ' + (item.name || '') + ', thank you for your BathSpace bathroom enquiry. We would like to discuss your project requirements with you.';
     return 'https://wa.me/' + phone + '?text=' + encodeURIComponent(text);
@@ -171,15 +182,20 @@ import AdminShell from '../../components/admin/AdminShell.astro';
 
   function displayDetails(item: Enquiry) {
     const source = noteValue(item.notes, ['Source project']);
+    const attribution = enquirySource(item);
+    const { notes: followUpNotes, milestones } = readFunnel(item.internal_notes);
     const clientNeeds = noteValue(item.notes, ['Client requirements', 'Notes']);
     const statuses = Object.keys(statusLabels).map(key =>
       '<option value="' + esc(key) + '"' + (item.status === key ? ' selected' : '') + '>' + esc(statusLabels[key]) + '</option>'
     ).join('');
     const details = [
       ['Budget expectation', budgetLabel(item.budget_expectation || noteValue(item.notes, ['Budget expectation', 'Budget per bathroom', 'Investment range']))],
-      ['Number of bathrooms', (item.bathroom_scope || noteValue(item.notes, ['Bathrooms'])) || 'Not specified'],
+      ['Number of bathrooms', (noteValue(item.notes, ['Bathrooms']) || item.bathroom_scope) || 'Not specified'],
       ['Preferred start', (item.project_timing || noteValue(item.notes, ['Expected start', 'Desired start'])) || 'Not specified'],
       ['Lead category', (item.lead_stage || noteValue(item.notes, ['Enquiry stage'])) || 'Not categorised'],
+      ['Enquiry source', attribution.channel],
+      ...(attribution.medium ? [['Source medium', attribution.medium]] : []),
+      ...(attribution.campaign ? [['Campaign', attribution.campaign]] : []),
       ['Property location', item.location || 'Not provided'],
       ['Enquiry received', enquiryDate(item.created_at)],
       ['Last updated', enquiryDate(item.updated_at)],
@@ -195,18 +211,25 @@ import AdminShell from '../../components/admin/AdminShell.astro';
         '<label>Status<select name="status">' + statuses + '</select></label>' +
         '<label>Next follow-up date<input name="follow_up_on" type="date" value="' + esc(item.follow_up_on || '') + '"></label>' +
         '<label>Assigned to<input name="assigned_to" maxlength="120" placeholder="Team member" value="' + esc(item.assigned_to || '') + '"></label>' +
-        '<label class="enq-full">Internal follow-up notes<textarea name="internal_notes" rows="4" placeholder="Call summary, customer expectations, agreed next step…">' + esc(item.internal_notes || '') + '</textarea></label>' +
+        '<fieldset class="enq-full enq-milestones"><legend>Verified milestones</legend>' +
+          '<label>Qualified on<input type="date" name="qualified_on" max="' + sriLankaDay() + '" value="' + esc(milestones.qualified) + '"></label>' +
+          '<label>Site-visit payment received on<input type="date" name="site_visit_paid_on" max="' + sriLankaDay() + '" value="' + esc(milestones.paidVisit) + '"></label>' +
+          '<label>Renovation confirmed on<input type="date" name="job_confirmed_on" max="' + sriLankaDay() + '" value="' + esc(milestones.confirmedJob) + '"></label>' +
+          '<p>Leave dates blank until verified. A scheduled visit does not mean it was paid.</p></fieldset>' +
+        '<label class="enq-full">Internal follow-up notes<textarea name="internal_notes" rows="4" placeholder="Call summary, customer expectations, agreed next step…">' + esc(followUpNotes) + '</textarea></label>' +
         '<div class="enq-save"><button type="submit">Save follow-up</button><span class="enq-save-message" aria-live="polite"></span></div>' +
       '</form></div>';
   }
 
   function displayCard(item: Enquiry) {
     const budget = budgetLabel(item.budget_expectation || noteValue(item.notes, ['Budget expectation', 'Budget per bathroom', 'Investment range']));
-    const bathrooms = (item.bathroom_scope || noteValue(item.notes, ['Bathrooms']));
+    const bathrooms = (noteValue(item.notes, ['Bathrooms']) || item.bathroom_scope);
     const timing = (item.project_timing || noteValue(item.notes, ['Expected start', 'Desired start']));
     const stage = (item.lead_stage || noteValue(item.notes, ['Enquiry stage']));
+    const source = enquirySource(item);
+    const { milestones } = readFunnel(item.internal_notes);
     const wa = whatsappUrl(item);
-    const tel = localPhone(item.phone);
+    const tel = normalizeEnquiryPhone(item.phone);
     const expanded = openId === item.id;
     return '<article class="enq-card" data-status="' + esc(item.status) + '">' +
       '<div class="enq-head"><div><h3>' + esc(item.name || 'Unnamed enquiry') + '</h3><div class="enq-sub">' + esc(item.location || 'Location not provided') + '</div></div>' +
@@ -217,6 +240,8 @@ import AdminShell from '../../components/admin/AdminShell.astro';
         (bathrooms ? '<span><b>Bathrooms</b>' + esc(bathrooms) + '</span>' : '') +
         (timing ? '<span><b>Start</b>' + esc(timing) + '</span>' : '') +
         (stage ? '<span><b>Lead</b>' + esc(stage) + '</span>' : '') +
+        '<span><b>Source</b>' + esc(source.channel) + '</span>' +
+        (milestones.paidVisit ? '<span><b>Visit payment</b>Recorded</span>' : '') +
       '</div>' +
       '<div class="enq-next' + (isDue(item) ? ' due' : '') + '"><b>Next follow-up:</b> ' + esc(followUpDate(item.follow_up_on)) +
         (item.assigned_to ? ' · Assigned to ' + esc(item.assigned_to) : '') +
@@ -242,10 +267,41 @@ import AdminShell from '../../components/admin/AdminShell.astro';
     set('enq-active', enquiries.filter(x => x.status === 'contacted' || x.status === 'scheduled').length);
   }
 
+  function updateSourceFilter() {
+    const previous = sourceFilter.value;
+    const channels = [...new Set(enquiries.map(item => enquirySource(item).channel))]
+      .sort((a, b) => a.localeCompare(b));
+    sourceFilter.replaceChildren(new Option('All sources', ''), ...channels.map(channel => new Option(channel, channel)));
+    if (channels.includes(previous)) sourceFilter.value = previous;
+  }
+
+  function renderFunnel() {
+    if (!loaded) return;
+    const month = /^\d{4}-\d{2}$/.test(funnelMonth.value) ? funnelMonth.value : sriLankaDay().slice(0, 7);
+    const rows = enquiryFunnel(enquiries, month, sourceFilter.value);
+    const counts = (row: typeof rows[number]) =>
+      '<td>' + row.enquiries + '</td><td>' + row.qualified + '</td><td>' + row.paidVisit + '</td><td>' + row.confirmedJob + '</td>';
+    const totals = { channel: 'Total', campaign: '', enquiries: 0, qualified: 0, paidVisit: 0, confirmedJob: 0 };
+    for (const row of rows) {
+      totals.enquiries += row.enquiries;
+      totals.qualified += row.qualified;
+      totals.paidVisit += row.paidVisit;
+      totals.confirmedJob += row.confirmedJob;
+    }
+    funnelReport.innerHTML = (rows.length
+      ? '<table><caption class="enq-visually-hidden">Monthly website enquiries and verified milestones by source and campaign</caption>' +
+        '<thead><tr><th scope="col">Source / campaign</th><th scope="col">Enquiries</th><th scope="col">Qualified</th><th scope="col">Paid visits</th><th scope="col">Confirmed jobs</th></tr></thead><tbody>' +
+        rows.map(row => '<tr><th scope="row">' + esc(row.channel) + (row.campaign ? ' · ' + esc(row.campaign) : '') + '</th>' + counts(row) + '</tr>').join('') +
+        '</tbody><tfoot><tr><th scope="row">Total</th>' + counts(totals) + '</tr></tfoot></table>'
+      : '<p>No enquiries or verified milestones for this reporting month and source.</p>') +
+      (enquiries.length >= 2000 ? '<p>Based on the latest 2,000 enquiries loaded, not a complete historical report.</p>' : '');
+  }
+
   function filteredEnquiries() {
     const term = search.value.trim().toLowerCase();
     const mode = filter.value;
     const matches = enquiries.filter(item => {
+      if (sourceFilter.value && enquirySource(item).channel !== sourceFilter.value) return false;
       if (mode === 'due' && !isDue(item)) return false;
       if (mode !== 'due' && mode !== 'all' && item.status !== mode) return false;
       const budget = item.budget_expectation || noteValue(item.notes, ['Budget expectation', 'Budget per bathroom', 'Investment range']);
@@ -270,7 +326,9 @@ import AdminShell from '../../components/admin/AdminShell.astro';
   }
 
   function render() {
+    if (!loaded) return;
     updateStats();
+    renderFunnel();
     const matches = filteredEnquiries();
     const pages = Math.max(1, Math.ceil(matches.length / perPage));
     page = Math.min(page, pages - 1);
@@ -289,6 +347,8 @@ import AdminShell from '../../components/admin/AdminShell.astro';
 
   async function load() {
     refresh.disabled = true;
+    loaded = false;
+    funnelReport.textContent = 'Available after enquiries load.';
     message.hidden = false;
     message.textContent = 'Loading enquiries…';
     try {
@@ -301,7 +361,7 @@ import AdminShell from '../../components/admin/AdminShell.astro';
       const results: Enquiry[] = [];
       for (let offset = 0; offset < 2000; offset += 200) {
         const { data, error } = await client.from('lx_site_inspections')
-          .select('id,name,phone,email,location,notes,status,assigned_to,internal_notes,created_at,updated_at,follow_up_on,source_url,preferred_date,preferred_time,bathroom_scope,budget_expectation,project_timing,lead_stage')
+          .select('id,name,phone,email,location,notes,status,assigned_to,internal_notes,created_at,updated_at,follow_up_on,source_url,preferred_date,preferred_time,bathroom_scope,budget_expectation,project_timing,lead_stage,utm_source,utm_medium,utm_campaign')
           .order('created_at', { ascending: false }).range(offset, offset + 199);
         if (error) throw error;
         const batch = (data || []) as Enquiry[];
@@ -309,6 +369,8 @@ import AdminShell from '../../components/admin/AdminShell.astro';
         if (batch.length < 200) break;
       }
       enquiries = results;
+      loaded = true;
+      updateSourceFilter();
       render();
     } catch (error) {
       message.hidden = false;
@@ -321,7 +383,8 @@ import AdminShell from '../../components/admin/AdminShell.astro';
     }
   }
 
-  for (const control of [search, filter, budgetFilter, timingFilter, order]) {
+  funnelMonth.addEventListener('change', renderFunnel);
+  for (const control of [search, filter, sourceFilter, budgetFilter, timingFilter, order]) {
     control.addEventListener(control === search ? 'input' : 'change', () => {
       page = 0;
       render();
@@ -368,7 +431,11 @@ import AdminShell from '../../components/admin/AdminShell.astro';
         status,
         follow_up_on: String(values.get('follow_up_on') || '') || null,
         assigned_to: String(values.get('assigned_to') || '').trim() || null,
-        internal_notes: String(values.get('internal_notes') || '').trim() || null
+        internal_notes: writeFunnel(values.get('internal_notes'), {
+          qualified: parseFunnelDate(values.get('qualified_on')),
+          paidVisit: parseFunnelDate(values.get('site_visit_paid_on')),
+          confirmedJob: parseFunnelDate(values.get('job_confirmed_on'))
+        })
       };
       const { data, error } = await client.from('lx_site_inspections').update(payload)
         .eq('id', id).select('id,status,follow_up_on,assigned_to,internal_notes,updated_at').single();
@@ -397,6 +464,22 @@ import AdminShell from '../../components/admin/AdminShell.astro';
   .enq-stat{background:#fff;border:1px solid #e3e5dd;padding:17px 19px;border-radius:12px;display:flex;flex-direction:column;gap:4px}
   .enq-stat strong{font-size:29px;color:#253029;line-height:1.2;font-weight:600}
   .enq-stat span{font-size:11px;color:#69746a;letter-spacing:.02em}
+  .enq-funnel{margin-bottom:20px;padding:16px}
+  .enq-funnel-header{display:flex;justify-content:space-between;gap:16px;align-items:start;flex-wrap:wrap}
+  .enq-funnel-header h2{margin:0;color:#253029;font-size:20px}
+  .enq-funnel-header p,.enq-funnel-help,.enq-funnel-report>p{color:#617062;font-size:13px;margin:7px 0}
+  .enq-funnel-header label{font-size:12px;font-weight:600;color:#4c5a4c}
+  .enq-funnel-header input{font:inherit;margin-left:7px;padding:8px;min-height:42px;border:1px solid #d4dace;border-radius:7px}
+  .enq-funnel-report{margin:12px 0;overflow:auto}
+  .enq-funnel-report table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}
+  .enq-funnel-report :is(th,td){padding:9px;border-bottom:1px solid #e3e5dd}
+  .enq-funnel-report tbody th{font-weight:500;overflow-wrap:anywhere}
+  .enq-funnel-report :is(th,td):not(:first-child){text-align:right;min-width:82px}
+  .enq-funnel-report thead,.enq-funnel-report tfoot{background:#f3f6f1}
+  .enq-visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  .enq-milestones{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;border:1px solid #d4dace;border-radius:7px;min-width:0;padding:10px 12px}
+  .enq-milestones legend,.enq-milestones p{font-size:12px;color:#536550}
+  .enq-milestones p{margin:0;grid-column:1/-1}
   .enq-panel{border:1px solid #e3e5dd;border-radius:14px;background:#fff;overflow:hidden}
   .enq-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end;padding:16px;border-bottom:1px solid #e9e9e4}
   .enq-controls label,.enq-edit label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:#637163;font-weight:600}
