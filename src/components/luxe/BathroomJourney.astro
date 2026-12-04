@@ -19,7 +19,7 @@ const posters=scenes.map(scene=>({
         {i>0&&<noscript><img class="tour-poster" src={posters[i].src} srcset={posters[i].srcset} sizes="100vw" width="1586" height="992" loading="lazy" alt={`Bathroom design concept — ${scene.name.toLowerCase()} view`}/></noscript>}
         <div class="tour-shade"></div>
         <div class="tour-copy"><p class="tour-eyebrow">BathSpace by LUXEhome · Sri Lanka</p>
-          {i===0?<h1>{scene.title}</h1>:<h2>{scene.title}</h2>}
+          <h2>{scene.title}</h2>
           <p>{scene.copy}</p>
           <details><summary>{i===0?'About this space':`Explore ${scene.name.toLowerCase()}`} <span aria-hidden="true">＋</span></summary><p>{scene.details}</p></details>
         </div>

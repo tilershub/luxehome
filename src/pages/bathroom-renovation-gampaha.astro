@@ -1,0 +1,33 @@
+---
+export const prerender = false;
+import LuxeLayout from '../layouts/LuxeLayout.astro';
+import RenovationLead from '../components/luxe/RenovationLead.astro';
+import { getProjects } from '../lib/luxe';
+import { PROJECT_INITIATION } from '../lib/luxe-config';
+
+const proof = (await getProjects()).find(project =>
+  project.published && project.slug === 'nawala-complete-bathroom-renovation'
+  && (project.project_status ?? 'completed') === 'completed'
+);
+const amount = PROJECT_INITIATION.amount.toLocaleString('en-LK');
+---
+<LuxeLayout
+  title="Bathroom Renovation in Gampaha | BathSpace by LUXEhome"
+  description="Complete bathroom renovation in Gampaha and nearby areas. Projects from LKR 1.5M. An LKR 10,000 site visit includes a layout plan and quotation. Discuss your bathroom on WhatsApp."
+  ogImage={proof?.after_image_url || undefined}
+  viewContent={{content_name:'Gampaha bathroom renovation',content_category:'Premium bathroom renovation',content_type:'service'}}
+>
+  <RenovationLead project={proof} gampaha />
+  <section class="steps" aria-labelledby="steps-heading">
+    <h2 id="steps-heading">From first message to renovation</h2>
+    <ol>
+      <li><h3>Tell us about your bathroom</h3><p>Share your town and how many bathrooms you’re considering. The first conversation is free and photos can follow on WhatsApp.</p></li>
+      <li><h3>Arrange an LKR {amount} site visit</h3><p>We visit and measure the bathroom, prepare a layout plan and provide a quotation. Final renovation pricing depends on your site and the agreed scope.</p></li>
+      <li><h3>Confirm your renovation</h3><p>{PROJECT_INITIATION.design} We agree the finishes, dates and construction details with you before work begins.</p></li>
+    </ol>
+    <p>Planning the work from abroad? <a href="/overseas-bathroom-renovation">See how remote updates and approvals work.</a></p>
+  </section>
+</LuxeLayout>
+<style>
+.steps{width:min(1100px,calc(100% - 40px));margin:clamp(36px,6vw,80px) auto;color:#29392c}.steps h2{font:500 clamp(1.8rem,4vw,3rem)/1.12 var(--lx-serif)}.steps ol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;padding:0;list-style:none;counter-reset:step;margin:25px 0}.steps li{border:1px solid #d4dacf;padding:22px;counter-increment:step}.steps li::before{content:"0" counter(step);font:650 .8rem var(--lx-sans);color:#4e654f}.steps h3{font:500 1.36rem/1.2 var(--lx-serif);margin:9px 0}.steps p{line-height:1.6}.steps a{color:#304532;text-underline-offset:4px}@media(max-width:760px){.steps ol{grid-template-columns:1fr}}
+</style>

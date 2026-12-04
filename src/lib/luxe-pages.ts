@@ -1,32 +1,42 @@
+import { PROJECT_INITIATION, SITE_VISIT_PRICE } from './luxe-config';
+
 export interface PublicInfoPage {
   slug: string; eyebrow: string; title: string; lead: string;
   cards: Array<{ title: string; copy: string }>;
 }
 
-/** Shared answers for the consultation and paid-proposal stages. These are
-    rendered on both the booking page and the main FAQ page so the website and
-    sales team can use one consistent explanation. */
+/** Shared answers for the free enquiry, site visit and confirmed renovation. */
 export const PROJECT_INITIATION_FAQ: Array<{ title: string; copy: string }> = [
-  {title:'What is free, and what costs LKR 30,000?',copy:'Your initial phone or WhatsApp conversation is free. The LKR 30,000 package is for one bathroom, paid upfront before preparing its site visit, layout plan, 3D images, 3D walkthrough video and detailed quotation with materials and fixtures. Sending an enquiry does not commit you to payment.'},
-  {title:'What does the package include?',copy:'A site visit and measurements, personalised layout plan, 3D images and walkthrough video, selected materials and fixtures with named brands, and a detailed construction quotation. The proposal also records the agreed scope, assumptions, exclusions, timeline, payment stages and applicable warranties.'},
-  {title:'Can we discuss the budget first?',copy:'Yes. We discuss your requirements and an initial investment range before you commission the package. Most complete renovations fall within LKR 1.5M–2.5M per bathroom, with larger rooms or bathtubs potentially costing more. The measured design and selected materials determine the final quotation.'},
-  {title:'Is the LKR 30,000 credited toward construction?',copy:'Yes. The full LKR 30,000 paid for each bathroom is credited against the agreed construction price for that bathroom when BathSpace is appointed. For a LKR 1,500,000 bathroom, LKR 1,470,000 remains after the package payment.'},
-  {title:'When will I receive the proposal?',copy:'Within seven working days after package payment and the completed site visit. We confirm the appointment and agreed project scope with you first.'},
-  {title:'What happens if I do not proceed with construction?',copy:'You keep the completed proposal. The package fee covers the site visit, design, selections, costing and documentation already completed.'},
-  {title:'What if the project has several bathrooms?',copy:'Tell us about all bathrooms when you enquire. The package is LKR 30,000 per bathroom, payable upfront before we prepare the deliverables. Each bathroom has separate measurements, a layout plan, 3D images, a walkthrough video and a detailed construction quotation. If you proceed with BathSpace for those bathrooms, every package fee is credited in full against their agreed renovation prices.'},
-  {title:'How are quality and warranties protected?',copy:'The proposal records materials, brands, scope and applicable warranties. Plumbing pressure testing, waterproofing flood testing and final inspection are checked before handover. BathSpace workmanship is covered for 24 months, with a 30-day snagging review; manufacturer and supplier warranties follow their separate written terms.'},
+  { title: `What is free, and what costs ${SITE_VISIT_PRICE}?`, copy: `Your first phone or WhatsApp conversation is free. ${PROJECT_INITIATION.copy} Sending an enquiry does not book a paid visit.` },
+  { title: 'When is the 3D design prepared?', copy: `${PROJECT_INITIATION.design} We do not offer it as a standalone service.` },
+  { title: 'Can we discuss the budget first?', copy: 'Yes. We discuss your requirements and an initial investment range before you book a site visit. Complete renovations start from around LKR 1.5M, depending on the site, scope and finishes.' },
+  { title: 'What if the project has several bathrooms?', copy: PROJECT_INITIATION.multipleBathrooms },
+  { title: 'How are quality and warranties protected?', copy: 'The proposal records materials, brands, scope and applicable warranties. Plumbing pressure testing, waterproofing flood testing and final inspection are checked before handover. BathSpace workmanship is covered for 24 months, with a 30-day snagging review; manufacturer and supplier warranties follow their separate written terms.' },
 ];
 
 export const PUBLIC_INFO_PAGES: PublicInfoPage[] = [
-  { slug:'how-it-works', eyebrow:'From first request to final clean', title:'Six stages. One responsible team.', lead:'Every stage is documented, approved and communicated before the next begins.', cards:[{title:'01 · Tell us about your project',copy:'Share your name, WhatsApp number, location, how many bathrooms you are considering, investment expectations and likely starting time. Photos and measurements can follow later through WhatsApp.'},{title:'02 · Discuss your requirements',copy:'We discuss your requirements and budget by phone or WhatsApp, with no initial conversation fee.'},{title:'03 · Commission the proposal',copy:'Commission the LKR 30,000 package per bathroom: site visit, layout plan, 3D images, walkthrough video and detailed quotation for each room.'},{title:'04 · Complete proposal',copy:'Within seven working days after package payment and the completed site visit, you receive the design visuals, walkthrough, selections, named brands, scope, timeline, warranties and final construction quotation.'},{title:'05 · Construction',copy:'If you appoint BathSpace by LUXEhome to build, the full LKR 30,000 already paid for each bathroom is shown as an advance and deducted from its construction balance. Verified teams build while progress and quality checks are shared through WhatsApp.'},{title:'06 · Clean & handover',copy:'We test, inspect, clean and hand over the completed space with its warranty record.'}] },
+  {
+    slug: 'how-it-works',
+    eyebrow: 'From first request to final clean',
+    title: 'Six stages. One responsible team.',
+    lead: 'Every stage is documented, approved and communicated before the next begins.',
+    cards: [
+      { title: '01 · Tell us about your project', copy: 'Share your name, WhatsApp number, property town and bathroom count. Photos and timing can follow on WhatsApp.' },
+      { title: '02 · Discuss your requirements', copy: 'We discuss your requirements and budget by phone or WhatsApp, with no charge for the first conversation.' },
+      { title: `03 · Book the ${SITE_VISIT_PRICE} site visit`, copy: PROJECT_INITIATION.copy },
+      { title: '04 · Confirm the renovation and plan the finishes', copy: PROJECT_INITIATION.design },
+      { title: '05 · Construction', copy: 'Our team coordinates the agreed work and shares progress and quality checks through WhatsApp.' },
+      { title: '06 · Clean & handover', copy: 'We test, inspect, clean and hand over the completed space with its warranty record.' },
+    ],
+  },
   { slug:'bathroom-renovation', eyebrow:'BathSpace', title:'Complete bathroom renovation.', lead:'One complete wet-area project—planned, coordinated and delivered from the existing room to final handover.', cards:[{title:'Start with the real room',copy:'We assess the existing bathroom, access, services, drainage, layout, timing and realistic investment before resolving the project.'},{title:'Designed for the actual site',copy:'Layouts, drawings, finishes and fixtures are developed around the measured room and approved requirements.'},{title:'One accountable team',copy:'Civil, plumbing, electrical, waterproofing, tiling, ceiling, joinery, glass and finishing are coordinated together.'}] },
   { slug:'materials-brands', eyebrow:'Materials & brands', title:'Known products. Written specifications.', lead:'We specify brands and construction systems openly so clients know what is going into their home.', cards:[{title:'Waterproofing',copy:'Tokyo Super 2K waterproofing with the preparation, application and testing method documented.'},{title:'Tile installation',copy:'Swisstek adhesive and grout selected for the tile, substrate and room condition.'},{title:'Plumbing',copy:'S-lon pipes and accessories with supply, waste and drainage routes documented.'},{title:'Electrical',copy:'ACL wiring and cables with points, circuits and switching resolved before finishes.'},{title:'Finishes',copy:'Swiss Bathware, Rocell, iPanel, tempered glass, Eco Board and 5mm mirrors—with alternatives approved before purchase.'}] },
-  { slug:'pricing-guide', eyebrow:'Investment clarity', title:'Know the range before you spend time.', lead:'Most complete BathSpace bathroom renovations fall within LKR 1.5M–2.5M per bathroom, depending on size, site work, finishes and fixtures. Larger rooms or bathtubs may exceed this range. A detailed quotation follows the design package.', cards:[{title:'Typical entry point · around LKR 1.5M',copy:'A complete renovation at this level can include coordinated construction, plumbing, electrical work, waterproofing, tiling, fixtures and finishing, subject to the actual room and approved scope.'},{title:'What changes the investment',copy:'Bathroom size, existing damage, plumbing relocation, concealed systems, tile and fixture selection, vanity, mirror, shower glass, access and structural work can materially change the final price.'},{title:'Where the final price comes from',copy:'After the free initial conversation, the LKR 30,000 detailed proposal records the measured solution, materials, brands, construction scope, timeline, payment stages, exclusions and final construction quotation.'}] },
+  { slug:'pricing-guide', eyebrow:'Investment clarity', title:'Know the range before you spend time.', lead:'Most complete BathSpace bathroom renovations fall within LKR 1.5M–2.5M per bathroom, depending on size, site work, finishes and fixtures. Larger rooms or bathtubs may exceed this range. We prepare a quotation after the site visit.', cards:[{title:'Typical entry point · around LKR 1.5M',copy:'A complete renovation at this level can include coordinated construction, plumbing, electrical work, waterproofing, tiling, fixtures and finishing, subject to the actual room and approved scope.'},{title:'What changes the investment',copy:'Bathroom size, existing damage, plumbing relocation, concealed systems, tile and fixture selection, vanity, mirror, shower glass, access and structural work can materially change the final price.'},{title:'From site visit to confirmed renovation',copy:`Start with a free conversation. ${PROJECT_INITIATION.copy} ${PROJECT_INITIATION.design}`}] },
   {
     slug: 'warranty-aftercare',
     eyebrow: 'Warranty & aftercare',
     title: 'Our responsibility continues after handover.',
-    lead: 'Our standard workmanship baseline is 24 months from documented handover. Some bathrooms have longer category-specific cover under their accepted project documentation; product and supplier warranties follow their written terms.',
+    lead: 'Our standard workmanship baseline is 24 months from documented handover. Longer plumbing or waterproofing cover applies only when specified in your accepted project proposal or handover warranty schedule. Product and supplier warranties follow their own written terms.',
     cards: [
       { title: '24-month workmanship warranty', copy: 'Covers eligible defects in BathSpace by LUXEhome waterproofing, internal plumbing, bathroom electrical connections, tiling, ceiling and fixture-installation workmanship within the agreed written scope.' },
       { title: '30-day handover review', copy: 'Report completion or snagging items during the first 30 days so they can be assessed and corrected where covered. This review does not shorten the 24-month workmanship period.' },
@@ -59,15 +69,15 @@ export const PUBLIC_INFO_PAGES: PublicInfoPage[] = [
     slug: 'payment-cancellation',
     eyebrow: 'Payment terms',
     title: 'Clear payments, tied to visible progress.',
-    lead: 'The free initial phone or WhatsApp conversation happens before the LKR 30,000 detailed proposal. If BathSpace by LUXEhome builds, that proposal payment becomes part of the construction amount; the remaining balance follows documented milestones.',
+    lead: 'Your initial phone or WhatsApp conversation is free. The site visit includes a layout plan and quotation. If you confirm the renovation, construction payments follow the milestones in your written agreement.',
     cards: [
       {
-        title: 'After consultation · LKR 30,000 proposal',
-        copy: 'The initial phone or WhatsApp conversation is free. The LKR 30,000 package is charged for each bathroom and includes a site visit, layout plan, 3D images, walkthrough video and detailed quotation for that bathroom. It is paid upfront before these deliverables are prepared. It is delivered within seven working days after package payment and the completed site visit. If construction does not proceed, the fee is retained for the completed design, selections, costing and documentation work.',
+        title: `After consultation · ${SITE_VISIT_PRICE} site visit`,
+        copy: `${PROJECT_INITIATION.copy} ${PROJECT_INITIATION.design}`,
       },
       {
         title: '01 · Construction commencement · 50%',
-        copy: 'The first construction payment is 50% of the final agreed contract value. The LKR 30,000 proposal payment already paid is included within this 50%, not added on top. Once the agreement is signed and the cleared balance of this payment is received, procurement and mobilisation begin. On-site work starts within seven working days, subject to approved selections, site access and the agreed commencement date.',
+        copy: 'The first construction payment is 50% of the final agreed contract value. Once the agreement is signed and the cleared balance of this payment is received, procurement and mobilisation begin. On-site work starts within seven working days, subject to approved selections, site access and the agreed commencement date.',
       },
       {
         title: '02 · Waterproofing milestone · 20%',
@@ -87,11 +97,11 @@ export const PUBLIC_INFO_PAGES: PublicInfoPage[] = [
       },
       {
         title: 'Example · LKR 1,500,000 bathroom',
-        copy: 'The 50% commencement amount is LKR 750,000. Because the LKR 30,000 proposal payment has already been paid, only LKR 720,000 is then due. The remaining payments are LKR 300,000 at waterproofing, followed by LKR 150,000 at tiling, LKR 150,000 at fixtures and LKR 150,000 at final completion. The total remains LKR 1,500,000.',
+        copy: 'The 50% commencement amount is LKR 750,000. The remaining payments are LKR 300,000 at waterproofing, followed by LKR 150,000 at tiling, LKR 150,000 at fixtures and LKR 150,000 at final completion. The total remains LKR 1,500,000.',
       },
       {
         title: 'Several bathrooms',
-        copy: 'For multi-bathroom construction, each bathroom has its own LKR 30,000 proposal fee and separate design deliverables. The full sum of those fees is credited against the agreed construction prices of the bathrooms BathSpace is appointed to build. The proposal states how construction milestones apply across the agreed phases.',
+        copy: 'Tell us about all the bathrooms when you enquire. Your written agreement sets out how the construction milestones apply to each agreed phase.',
       },
       {
         title: 'Changes, cancellation or delay',

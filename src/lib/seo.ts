@@ -4,7 +4,7 @@
    engines resolve "BathSpace", "LUXEhome" and "LUXEhome (Pvt) Ltd"
    to the same company.
    ============================================================ */
-import { SITE_URL, WHATSAPP_NUMBER } from './luxe-config';
+import { PROJECT_INITIATION, SITE_URL, WHATSAPP_NUMBER } from './luxe-config';
 
 export const ORG_ID = `${SITE_URL}/#business`;
 export const WEBSITE_ID = `${SITE_URL}/#website`;
@@ -64,14 +64,14 @@ export const renovationServiceSchema = {
   provider: { '@id': ORG_ID },
   areaServed: { '@type': 'Country', name: 'Sri Lanka' },
   description:
-    'Design-led bathroom renovation from site visit, layout plan, 3D images and walkthrough video to demolition, plumbing, electrical, waterproofing with flood testing, tiling, fixtures, cleaning and documented handover.',
+    'Complete bathroom renovation, starting with a site visit, layout plan and quotation. 3D design is included after project confirmation, followed by construction, testing and documented handover.',
   offers: [
     {
       '@type': 'Offer',
-      name: 'Design and quotation package (per bathroom)',
-      price: 30000,
+      name: PROJECT_INITIATION.title,
+      price: PROJECT_INITIATION.amount,
       priceCurrency: 'LKR',
-      description: 'Site visit, layout plan, 3D images, walkthrough video and detailed quotation. Fully credited against construction if BathSpace is appointed.',
+      description: PROJECT_INITIATION.copy,
     },
     {
       '@type': 'Offer',

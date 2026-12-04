@@ -5,9 +5,9 @@ import { renovationServiceSchema, jsonLd } from '../lib/seo';
 const homeSchema = jsonLd(renovationServiceSchema);
 import BathroomJourney from '../components/luxe/BathroomJourney.astro';
 import ProjectCard from '../components/luxe/ProjectCard.astro';
+import RenovationLead from '../components/luxe/RenovationLead.astro';
 import { getProjects } from '../lib/luxe';
 import {
-  imageUrl,
   WARRANTY_SCHEDULE,
   PROJECT_INITIATION,
 } from '../lib/luxe-config';
@@ -43,6 +43,7 @@ const featuredProjects = allProjects
 const photographedProjects = projects.filter((project) => Boolean(project.after_image_url));
 const heroProject = photographedProjects[0] ?? null;
 const heroCover = heroProject?.after_image_url ?? null;
+const nawala = projects.find((project) => project.slug === 'nawala-complete-bathroom-renovation');
 const initiationPrice = PROJECT_INITIATION.amount.toLocaleString('en-LK');
 
 
@@ -58,7 +59,7 @@ const brandSystems = [
 ---
 <LuxeLayout title="Bathroom Renovation in Sri Lanka | BathSpace by LUXEhome" description="Complete bathroom renovations in Sri Lanka from LKR 1.5M–2.5M. One team for design, waterproofing, tiling and fixtures, with a 24-month warranty." ogImage={heroCover || undefined} viewContent={{content_name:'BathSpace complete bathroom renovation service',content_category:'Premium bathroom renovation',content_type:'service'}}>
   <script is:inline type="application/ld+json" set:html={homeSchema} slot="head"></script>
-  <BathroomJourney />
+  <RenovationLead project={nawala} />
   <section class="home-intro wrap">
     <p class="eyebrow">Complete bathroom renovations</p>
     <h2>A room you love.<br /><em>A team you can rely on.</em></h2>
@@ -68,6 +69,7 @@ const brandSystems = [
     <header><div><p class="eyebrow">Real homes. Real transformations.</p><h2>See what comes to life.</h2></div><a href="/projects">All bathroom projects ↗</a></header>
     {featuredProjects.length ? <div class="project-grid">{featuredProjects.slice(0,3).map(project=><ProjectCard project={project}/>)}</div> : <p>Explore our project stories, photographs and progress updates. <a href="/projects">View our projects →</a></p>}
   </section>
+  <BathroomJourney />
   <section class="behind section">
     <div class="wrap behind-grid"><div><p class="eyebrow">Behind the finish</p><h2>Beautiful on the surface.<br /><em>Considered underneath.</em></h2><p>The details you cannot see deserve just as much care.</p><a href="/how-we-build">Explore how we build →</a></div>
     <div class="reveals">
@@ -77,8 +79,8 @@ const brandSystems = [
     </div></div>
   </section>
   <section class="wrap section investment">
-    <div><p class="eyebrow">Plan your renovation</p><h2>Clarity before<br /><em>construction.</em></h2><p class="price">Typically LKR 1.5M–2.5M <small>per complete bathroom renovation</small></p><p>Final investment depends on room size, existing conditions, layout changes and your selected finishes. This is a guide, not a fixed package.</p><a href="/pricing-guide">Explore pricing and scope →</a><p class="overseas">Living abroad? <a href="/overseas-bathroom-renovation">Plan your Sri Lankan renovation remotely ↗</a></p></div>
-    <div class="proposal"><p class="eyebrow">Your design &amp; quotation package</p><h3>LKR {initiationPrice} <small>per bathroom · payable upfront</small></h3><ul>{PROJECT_INITIATION.includes.map(item=><li>{item}</li>)}</ul><p>The full package fee is credited towards that bathroom’s agreed renovation price when you appoint BathSpace to build. You keep the proposal if you choose not to proceed.</p><p>{PROJECT_INITIATION.delivery}</p><details><summary>Planning several bathrooms?</summary><p>Each bathroom needs its own measurements, design and quotation package. We confirm the total before payment.</p></details></div>
+    <div><p class="eyebrow">Plan your renovation</p><h2>Clarity before<br /><em>construction.</em></h2><p class="price">Typically LKR 1.5M–2.5M <small>per complete bathroom renovation</small></p><p>Final investment depends on room size, existing conditions, layout changes and your selected finishes. This is a guide, not a fixed package.</p><a href="/pricing-guide">Explore pricing and scope →</a><p class="overseas"><a href="/bathroom-renovation-gampaha">Renovating near Gampaha?</a></p><p class="overseas">Living abroad? <a href="/overseas-bathroom-renovation">Plan your Sri Lankan renovation remotely ↗</a></p></div>
+    <div class="proposal"><p class="eyebrow">Your site visit</p><h3>LKR {initiationPrice}</h3><ul>{PROJECT_INITIATION.includes.map(item=><li>{item}</li>)}</ul><p>{PROJECT_INITIATION.design}</p><details><summary>Planning several bathrooms?</summary><p>{PROJECT_INITIATION.multipleBathrooms}</p></details></div>
   </section>
   <section class="wrap section assurance"><header><div><p class="eyebrow">Selected with care</p><h2>Quality you can name.</h2></div><p>Your proposal specifies the brands and materials. Alternatives are approved before purchase.</p></header><div class="brands">{brandSystems.map(brand=><div><img src={brand.image} width="160" height="64" loading="lazy" alt={brand.name}/><span>{brand.role}</span></div>)}</div><div class="warranty"><p><strong>{WARRANTY_SCHEDULE[0].period} workmanship warranty</strong><br/>Product warranties follow manufacturer terms.</p><a href="/warranty-aftercare">Warranty &amp; aftercare details →</a></div></section>
   <section class="closing"><div class="wrap"><p class="eyebrow">Make room for something better</p><h2>Now, imagine yours.</h2><p>Tell us your location, timing and what you would love to change.<br/>Your first phone or WhatsApp conversation is free.</p><a class="cta" href="/book-site-inspection">Discuss my bathroom ↗</a><a class="process" href="/how-it-works">See the steps from enquiry to handover →</a></div></section>

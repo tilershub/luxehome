@@ -5,9 +5,9 @@ import { PROJECT_INITIATION } from '../lib/luxe-config';
 
 const steps = [
   { number: '01', title: 'Start with a conversation', copy: 'Tell us where your property is located, what you want to change and your expected investment. The initial phone or WhatsApp conversation is free.' },
-  { number: '02', title: 'Arrange site access', copy: 'Agree on an appointment and arrange access through a trusted local representative where needed. The site visit forms part of the paid design and quotation package.' },
-  { number: '03', title: 'Review the proposed bathroom', copy: 'Receive a measured layout, 3D presentation images, walkthrough video and detailed construction quotation, including named materials and fixtures.' },
-  { number: '04', title: 'Approve the scope and build', copy: 'Agree on selections, construction stages, payments and communication before work begins. Our team coordinates the bathroom trades and quality checks.' },
+  { number: '02', title: 'Arrange site access', copy: 'Agree on an appointment and arrange access through a trusted local representative where needed. The LKR 10,000 site visit includes measurements, a layout plan and a quotation.' },
+  { number: '03', title: 'Review the layout and quotation', copy: 'Review the measured layout, proposed scope and renovation quotation before deciding whether to proceed.' },
+  { number: '04', title: 'Confirm the renovation and build', copy: 'We prepare the 3D design at no extra charge after you confirm the renovation. Agree on selections, construction stages, payments and updates before work begins.' },
   { number: '05', title: 'Inspect and hand over', copy: 'Completed work is checked, documented and handed over according to the contract, with the applicable warranties and care information.' },
 ];
 ---
@@ -35,9 +35,9 @@ const steps = [
         <h2 id="remote-value-title">One team for the entire renovation.</h2>
         <p>Renovating from overseas raises practical questions: Who will assess the existing bathroom? Who coordinates the trades? How are materials approved? What happens before work is covered up?</p>
         <div class="remote-grid">
-          <article><h3>A defined design and quotation</h3><p>Measurements, proposed layout, 3D visuals, fixture selections, construction scope and payment stages are agreed before construction.</p></article>
+          <article><h3>A defined design and quotation</h3><p>Review the measured layout and quotation first. Once you confirm the renovation, review the included 3D design and agree the finishes and payment stages before work starts.</p></article>
           <article><h3>One accountable project team</h3><p>We coordinate demolition, plumbing, electrical work, waterproofing, tiling and finishing within the agreed contract.</p></article>
-          <article><h3>Agreed communication</h3><p>Set a practical WhatsApp communication and approval process for progress, decisions and site matters before work starts.</p></article>
+          <article><h3>Agreed communication</h3><p>Before work starts, agree when WhatsApp photos will be shared and who approves the layout, finishes and any changes. Critical checks such as the plumbing pressure test and waterproofing flood test can be included in your agreed updates.</p></article>
           <article><h3>Quality checks and handover</h3><p>Plumbing, waterproofing and final-stage checks are included in our process, with handover documentation and applicable warranties.</p></article>
         </div>
       </div>
@@ -67,8 +67,8 @@ const steps = [
         <p class="remote-kicker">Your investment, explained clearly</p>
         <h2 id="remote-investment-title">Know the scope before construction begins.</h2>
         <p>A complete bathroom renovation typically falls within <strong>LKR 1.5M–2.5M per bathroom</strong>, depending on the size, existing conditions, technical changes and chosen finishes. Larger bathrooms and custom features can cost more.</p>
-        <p>After your free first conversation, the <strong>LKR {PROJECT_INITIATION.amount.toLocaleString('en-LK')} design and quotation package is charged per bathroom</strong>. It includes a site visit, layout plan, 3D images, a 3D walkthrough video and a detailed quotation with named materials and fixtures. The proposal is delivered within seven working days after payment and the completed site visit.</p>
-        <p>{PROJECT_INITIATION.credit} If your home has several bathrooms, discuss all of them in one initial enquiry; the paid package scope and fee are confirmed for each room before payment.</p>
+        <p>Start with a free phone or WhatsApp conversation. {PROJECT_INITIATION.copy}</p>
+        <p>{PROJECT_INITIATION.design} {PROJECT_INITIATION.multipleBathrooms}</p>
         <div class="remote-actions"><a class="remote-primary" href="/book-site-inspection?utm_source=website&utm_medium=internal&utm_campaign=overseas_homeowners">Request a free first conversation</a></div>
         <p class="remote-fine">Construction is subject to agreed scope, property access, service location and team availability. Remote updates and local representation arrangements are agreed with the homeowner before the project starts.</p>
       </div>

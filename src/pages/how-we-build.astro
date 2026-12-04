@@ -2,7 +2,7 @@
 export const prerender = false;
 import LuxeLayout from '../layouts/LuxeLayout.astro';
 import KeyHighlights from '../components/luxe/KeyHighlights.astro';
-import { BUILD_STAGES, WHY_LUXEHOME, WARRANTY_SCHEDULE } from '../lib/luxe-config';
+import { PROJECT_INITIATION, BUILD_STAGES, WHY_LUXEHOME, WARRANTY_SCHEDULE } from '../lib/luxe-config';
 
 const highlights = [
   { value: String(BUILD_STAGES.length), title: 'Documented stages', copy: 'From consultation to handover, every project follows the same system.' },
@@ -82,7 +82,7 @@ const highlights = [
   <section class="hb-cta lxr">
     <p class="hb-kicker">The practical next step</p>
     <h2>Start with the room you actually have.</h2>
-    <p>Start with a free phone or WhatsApp conversation. The LKR 30,000 project package includes the site visit, layout plan, 3D images, walkthrough video and detailed quotation with materials and fixtures.</p>
+    <p>Start with a free phone or WhatsApp conversation. {PROJECT_INITIATION.copy} {PROJECT_INITIATION.design}</p>
     <a class="lx-btn-wa" href="/book-site-inspection">Discuss my bathroom</a>
   </section>
 </LuxeLayout>

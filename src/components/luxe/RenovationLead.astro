@@ -1,0 +1,68 @@
+---
+import type { LuxeProject } from '../../lib/luxe';
+import { imageUrl, PROJECT_INITIATION, waLink } from '../../lib/luxe-config';
+
+interface Props { project?: LuxeProject; gampaha?: boolean }
+const { project, gampaha = false } = Astro.props;
+const projectPath = '/projects/nawala-complete-bathroom-renovation';
+const before = project?.before_image_url;
+const after = project?.after_image_url;
+const visitPrice = PROJECT_INITIATION.amount.toLocaleString('en-LK');
+const attribution = new URLSearchParams();
+for (const name of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'fbclid']) {
+  const value = Astro.url.searchParams.get(name);
+  if (value) attribution.set(name, value.slice(0, 250));
+}
+if (gampaha && !attribution.has('utm_source') && !attribution.has('fbclid')) {
+  attribution.set('utm_source', 'website');
+  attribution.set('utm_medium', attribution.get('utm_medium') || 'internal');
+}
+if (gampaha && !attribution.has('utm_campaign')) attribution.set('utm_campaign', 'gampaha_renovation');
+const enquiryHref = '/book-site-inspection' + (attribution.size ? '?' + attribution.toString() : '');
+const whatsapp = waLink(gampaha
+  ? 'Hi BathSpace, I found you through Website: Gampaha bathroom renovation. I’d like to discuss renovating my bathroom. My property is in: '
+  : 'Hi BathSpace, I found your website and would like to discuss a bathroom renovation. My property is in: ');
+---
+<section class="lead" aria-labelledby="renovation-heading">
+  <div class="lead-inner">
+    <div class="lead-copy">
+      <p class="label">BathSpace by LUXEhome</p>
+      <h1 id="renovation-heading">{gampaha ? 'Complete bathroom renovations in Gampaha and nearby areas' : 'Complete bathroom renovations in Sri Lanka'}</h1>
+      <p class="intro">One team for the layout, plumbing, waterproofing, tiling and finishing.</p>
+      <p class="price"><strong>Renovations from LKR 1.5M</strong><br />Site visit, layout and quotation: <strong>LKR {visitPrice}</strong>.</p>
+      <a class="lead-cta" data-renovation-whatsapp={gampaha ? 'gampaha' : 'homepage'} href={whatsapp} target="_blank" rel="noopener noreferrer">Discuss my bathroom on WhatsApp</a>
+      <p class="next">Your first conversation is free. No payment to enquire.</p>
+      <a class="form-link" href={enquiryHref}>Prefer to send an enquiry form?</a>
+    </div>
+    <div class="proof">
+      {after && <figure class="after">
+        <img src={imageUrl(after, 1200, 900)} width="1200" height="900" alt="Finished bathroom at the Nawala Airbnb renovation" fetchpriority="high" decoding="async" />
+        <figcaption>After renovation</figcaption>
+      </figure>}
+      <div class="proof-details">
+        {before && <figure class="before">
+          <img src={imageUrl(before, 320, 320)} width="320" height="320" alt="The same Nawala bathroom before renovation" loading="lazy" decoding="async" />
+          <figcaption>Before</figcaption>
+        </figure>}
+        <div>
+          <p class="label">Completed project · Nawala</p>
+          <p class="proof-title">Airbnb bathroom renovation</p>
+          <p class="proof-meta">LKR 1.881M actual project cost · Plumbing pressure test and two-day flood test passed.</p>
+          <a href={projectPath}>See the before-and-after and project details →</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<script>
+  document.querySelectorAll<HTMLAnchorElement>('[data-renovation-whatsapp]').forEach((link) => {
+    link.addEventListener('click', () => {
+      const analytics = (window as Window & { gtag?: (...args: unknown[]) => void }).gtag;
+      analytics?.('event', 'whatsapp_contact_click', { placement: link.dataset.renovationWhatsapp });
+    });
+  });
+</script>
+<style>
+.lead{background:#eeede4;color:#263527;padding:clamp(36px,5vw,86px) 0}.lead-inner{width:min(1180px,calc(100% - 40px));margin-inline:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:clamp(30px,6vw,85px);align-items:center}.lead-copy{min-width:0}.label{font:650 .7rem/1.4 var(--lx-sans);letter-spacing:.12em;text-transform:uppercase;color:#50624f;margin:0 0 13px}.lead h1{font:500 clamp(2.2rem,4.4vw,4.4rem)/1.04 var(--lx-serif);letter-spacing:-.035em;margin:0 0 18px;max-width:15ch}.intro,.price,.next{line-height:1.55;margin:0 0 17px}.intro{color:#49574a;max-width:35ch}.price{font-size:.94rem}.lead-cta{background:#304532;color:#fff;text-decoration:none;text-align:center;display:inline-flex;align-items:center;justify-content:center;min-height:48px;max-width:100%;padding:10px 18px;font-weight:650;border-radius:4px}.lead-cta:hover{background:#233525}.lead a:focus-visible{outline:3px solid #764617;outline-offset:3px}.next{font-size:.84rem;margin:9px 0 5px}.form-link,.proof a{display:inline-block;color:#304532;text-underline-offset:4px;font-size:.85rem;padding-block:5px}.proof{border:1px solid #d7d9cc;background:#f9f7ef;overflow:hidden;border-radius:6px}.proof figure{margin:0;position:relative}.after img{display:block;width:100%;height:auto;aspect-ratio:1.65;object-fit:cover}.proof figcaption{position:absolute;bottom:7px;left:7px;background:#232e24;color:#fff;padding:2px 6px;font-size:.68rem}.before{align-self:start;width:clamp(70px,15vw,110px)}.before img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover}.proof-details{display:flex;gap:15px;align-items:center;padding:clamp(14px,2vw,23px)}.proof-details .label{margin:0 0 4px}.proof-title{font:500 1.28rem/1.2 var(--lx-serif);margin:0 0 4px}.proof-meta{font-size:.83rem;line-height:1.5;margin:0;color:#465648}
+@media(max-width:760px){.lead-inner{grid-template-columns:1fr}.lead h1{max-width:20ch}.lead-cta{width:100%;min-height:48px}.proof-details{align-items:flex-start}.after img{max-height:290px}}
+</style>

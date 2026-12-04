@@ -166,31 +166,25 @@ export const STANDARD_DRAWINGS = [
   { kind: 'electrical',     label: 'Electrical Layout',       tag: 'Points & lighting',  image: '/images/drawings/electrical.webp' },
 ] as const;
 
-/** Current enquiry and design package terms, shared by public pages. */
+/** Current enquiry and site-visit terms, shared by public pages. */
+const SITE_VISIT_AMOUNT = 10_000;
+export const SITE_VISIT_PRICE = `LKR ${SITE_VISIT_AMOUNT.toLocaleString('en-LK')}`;
+
 export const PROJECT_CONSULTATION = {
   title: 'Free initial conversation',
-  copy: 'Talk with us by phone or WhatsApp about your location, requirements, timing and budget. The site visit is included in the LKR 30,000 design and quotation package.',
+  copy: 'Talk with us by phone or WhatsApp about your location, requirements, timing and budget.',
   price: 'No fee',
-  qualification: 'We confirm the project scope, location and appointment with you before the package begins.',
-  includes: ['Your requirements and preferred style', 'Project location and timing', 'An initial investment range', 'The next steps and package scope'],
+  qualification: 'We confirm your location, visit scope and appointment with you before payment.',
+  includes: ['Your requirements and preferred style', 'Project location and timing', 'An initial investment range', 'The next steps and site-visit scope'],
 } as const;
 
 export const PROJECT_INITIATION = {
-  amount: 30_000,
-  title: 'Site visit, design & detailed quotation',
-  copy: 'The design and detailed quotation package costs LKR 30,000 per bathroom, payable upfront before the work begins.',
-  credit: 'The entire LKR 30,000 fee for each bathroom is credited towards its agreed renovation price if you appoint BathSpace to carry out the work.',
-  delivery: 'The complete proposal is delivered within seven working days after package payment and the completed site visit.',
-  includes: [
-    'Site visit and measurements',
-    'Personalised layout plan',
-    '3D presentation images',
-    '3D walkthrough video',
-    'Detailed quotation with materials, fixtures and named brands',
-    'Construction scope, assumptions, exclusions, timeline and payment stages',
-    'Quality commitments and applicable warranty schedule',
-  ],
-  multipleBathrooms: 'Tell us about all the bathrooms when you enquire. Each bathroom requires its own measurements, layout, 3D images, walkthrough video and detailed quotation. The design and proposal package costs LKR 30,000 per bathroom, with the total confirmed before payment. If BathSpace renovates the bathrooms, all corresponding fees are fully credited against the final construction total.',
+  amount: SITE_VISIT_AMOUNT,
+  title: 'Site visit, layout & quotation',
+  copy: `The ${SITE_VISIT_PRICE} site visit includes measurements, a layout plan and a renovation quotation.`,
+  design: '3D design is included at no extra charge after you confirm the renovation with BathSpace.',
+  includes: ['Site visit and measurements', 'Layout plan', 'Renovation quotation'],
+  multipleBathrooms: 'Tell us about all the bathrooms when you enquire so we can confirm the visit scope with you.',
 } as const;
 
 /** The BathSpace construction system every bathroom follows.
@@ -205,7 +199,7 @@ export const BUILD_STAGES: Array<{
   },
   {
     n: '02', title: 'Design & Planning',
-    lead: 'We create a detailed 3D design and prepare the complete technical drawings including:',
+    lead: 'Once you confirm the renovation, we create the 3D design at no extra charge and prepare the technical drawings, including:',
     points: ['Plumbing layout', 'Electrical layout', 'Tile layout', 'Ceiling layout', 'Material schedule'],
     close: 'Everything is finalised before construction starts.',
   },
