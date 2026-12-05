@@ -2,15 +2,83 @@
 export const prerender = false;
 import LuxeLayout from '../layouts/LuxeLayout.astro';
 import InspectionBookingForm from '../components/luxe/InspectionBookingForm.astro';
-import { PROJECT_INITIATION } from '../lib/luxe-config';
+import { PROJECT_INITIATION, waLink } from '../lib/luxe-config';
 import { PROJECT_INITIATION_FAQ } from '../lib/luxe-pages';
+
+const fee = PROJECT_INITIATION.amount.toLocaleString('en-LK');
+const whatsapp = waLink('Hi BathSpace, I have a question about the LKR 10,000 bathroom site visit. My property is in: ');
+const deliverables = [
+  { title: 'Site assessment', copy: 'We measure the bathroom and review the existing layout, plumbing, drainage and access.' },
+  { title: 'A layout for your room', copy: 'We work through the position of the shower, WC, vanity and storage around how you use the space.' },
+  { title: 'A written quotation', copy: 'We price the proposed work and clarify what is included, what is excluded, and any items you plan to supply.' },
+];
 ---
-<LuxeLayout title="Discuss Your Bathroom Renovation | BathSpace by LUXEhome" description="Start with a free conversation about your premium bathroom renovation in Sri Lanka. A LKR 10,000 site visit includes measurements, a layout plan and a quotation. 3D design is included after the renovation is confirmed.">
-  <section class="enquiry-intro"><p class="lx-eyebrow">Your bathroom starts here</p><h1>Let’s plan your bathroom renovation.</h1><p>Tell us about the bathroom you would like to transform. Whether you live in Sri Lanka or overseas, your first conversation is free. You do not need drawings or measurements to enquire.</p></section>
-  <section class="enquiry-form"><InspectionBookingForm /></section>
-  <section class="enquiry-package"><p class="lx-eyebrow">After your free conversation</p><h2>{PROJECT_INITIATION.title} · LKR {PROJECT_INITIATION.amount.toLocaleString('en-LK')}</h2><ul>{PROJECT_INITIATION.includes.map(item=><li>{item}</li>)}</ul><p>{PROJECT_INITIATION.design}</p></section>
-  <section class="enquiry-faq"><h2>Questions before you start</h2>{PROJECT_INITIATION_FAQ.map(item=><details><summary>{item.title}</summary><p>{item.copy}</p></details>)}</section>
+<LuxeLayout title="Bathroom Site Visit, Layout & Quotation | BathSpace by LUXEhome" description="Request a LKR 10,000 bathroom site visit from BathSpace. Get a site assessment, a layout plan and a written renovation quotation. Your first conversation is free.">
+  <section class="visit-hero">
+    <div class="visit-wrap hero-grid">
+      <div>
+        <p class="label">BathSpace by LUXEhome · Bathroom renovation &amp; construction</p>
+        <h1>Bathroom Site Visit, Layout Plan &amp; Quotation</h1>
+        <p class="hero-copy">Before you choose finishes or commit to construction, understand what will work in your bathroom and what it will cost.</p>
+        <a class="visit-button" href="#request-site-visit">Request my site visit</a>
+        <a class="visit-link" href={whatsapp} target="_blank" rel="noopener noreferrer">Ask a question on WhatsApp</a>
+        <p class="fine">Your first conversation is free. No payment or appointment is made online.</p>
+      </div>
+      <div class="fee-card">
+        <p class="label">Your site visit</p>
+        <p class="fee">LKR {fee}</p>
+        <p>Measurements, a custom layout plan and a written quotation.</p>
+        <hr />
+        <p><strong>Usual renovation range: LKR 1.5M–2.0M.</strong><br />A budget guide, not a fixed quote. Larger or more complex bathrooms can cost more.</p>
+      </div>
+    </div>
+  </section>
+  <section class="visit-wrap visits-section" aria-labelledby="deliverables-heading">
+    <p class="label">What you receive</p>
+    <h2 id="deliverables-heading">A plan based on your bathroom</h2>
+    <div class="deliverables">
+      {deliverables.map((item, index) => <article><p class="label">0{index+1}</p><h3>{item.title}</h3><p>{item.copy}</p></article>)}
+    </div>
+    <p class="learn">See the documented scope, quality checks and actual project cost on our <a href="/projects/nawala-complete-bathroom-renovation">completed Nawala renovation</a>.</p>
+  </section>
+  <section class="examples" aria-labelledby="example-heading">
+    <div class="visit-wrap visits-section">
+      <p class="label">A look at the deliverables</p>
+      <h2 id="example-heading">From layout to quotation</h2>
+      <div class="examples-grid">
+        <figure>
+          <svg viewBox="0 0 350 218" role="img" aria-label="Illustrative layout with shower at the far end, a vanity and WC along the side, and a door at the near end. Not to scale.">
+            <rect width="350" height="218" fill="#eceee5"/>
+            <g stroke="#526653" stroke-width="1" opacity=".22"><path d="M0 20h350M0 40h350M0 60h350M0 80h350M0 100h350M0 120h350M0 140h350M0 160h350M0 180h350M0 200h350M20 0v218M40 0v218M60 0v218M80 0v218M100 0v218M120 0v218M140 0v218M160 0v218M180 0v218M200 0v218M220 0v218M240 0v218M260 0v218M280 0v218M300 0v218M320 0v218M340 0v218"/></g>
+            <path d="M45 176V42H305V176H95" fill="none" stroke="#2e4335" stroke-width="5"/>
+            <path d="M48 174v-48a47 47 0 0 1 47 48" fill="none" stroke="#637567" stroke-dasharray="4 3" stroke-width="2"/>
+            <rect x="221" y="48" width="78" height="122" fill="#d6dfd2" stroke="#526653"/>
+            <path d="M221 51v83" stroke="#526653" stroke-dasharray="4 4" stroke-width="2"/>
+            <rect x="57" y="51" width="59" height="38" rx="3" fill="#f7f7ef" stroke="#526653"/>
+            <ellipse cx="86" cy="68" rx="17" ry="10" fill="none" stroke="#526653"/>
+            <path d="M157 50h32v21c0 18-32 18-32 0Z" fill="#f7f7ef" stroke="#526653"/>
+            <g fill="#293c30" font-size="11" font-family="system-ui, sans-serif"><text x="67" y="107">Vanity</text><text x="165" y="107">WC</text><text x="242" y="113">Shower</text><text x="53" y="200">Entry</text></g>
+          </svg>
+          <figcaption><strong>Illustrative bathroom layout</strong><br />Shows how the main fixtures and circulation fit together. Not to scale.</figcaption>
+        </figure>
+        <figure class="quote-preview">
+          <span class="label">Example scope</span>
+          <dl>
+            <dt>Included</dt><dd>Agreed demolition, plumbing, waterproofing, tiling and finishing.</dd>
+            <dt>Client-supplied, if agreed</dt><dd>For example, tiles or bathware selected and supplied by the homeowner.</dd>
+            <dt>Excluded</dt><dd>For example, any structural work outside the agreed scope.</dd>
+          </dl>
+          <figcaption><strong>Illustrative quotation excerpt</strong><br />Your written price follows the visit and layout planning.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+  <section id="request-site-visit" class="visit-wrap visits-section request-grid" aria-labelledby="request-heading">
+    <div><p class="label">Next step</p><h2 id="request-heading">Request a site visit</h2><p>Share a few details. We’ll confirm your property location and visit details with you before arranging a date.</p><p>{PROJECT_INITIATION.design} You review and approve the design before construction begins.</p></div>
+    <InspectionBookingForm />
+  </section>
+  <section class="visit-wrap visits-section faq" aria-labelledby="questions-heading"><h2 id="questions-heading">Questions before you start</h2>{PROJECT_INITIATION_FAQ.map(item=><details><summary>{item.title}</summary><p>{item.copy}</p></details>)}</section>
 </LuxeLayout>
 <style>
-.enquiry-intro,.enquiry-form,.enquiry-package,.enquiry-faq{width:min(780px,calc(100% - 32px));margin-inline:auto}.enquiry-intro{padding:2rem 0 1.3rem}.enquiry-intro h1{font-size:clamp(2.4rem,6vw,3.7rem);line-height:1.1;margin:.5rem 0 .8rem}.enquiry-intro>p:last-child{max-width:65ch;color:var(--sage-deep)}.enquiry-package,.enquiry-faq{padding:2rem 0}.enquiry-package h2,.enquiry-faq h2{font-size:clamp(1.8rem,4vw,2.5rem);margin:.5rem 0 1rem}.enquiry-package ul{padding-left:1.3rem;line-height:1.9}.enquiry-package p{margin:.8rem 0}.enquiry-faq details{border-bottom:1px solid var(--cream-deep);padding:1rem 0}.enquiry-faq summary{cursor:pointer;font-weight:600;min-height:32px}.enquiry-faq details p{padding-top:.8rem;line-height:1.7}.enquiry-faq{padding-bottom:4rem}
+.visit-wrap{width:min(1120px,calc(100% - 40px));margin-inline:auto}.visit-hero{background:#e9ebdf;padding:clamp(35px,7vw,93px) 0;color:#24382b}.hero-grid,.request-grid,.examples-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(24px,5vw,74px);align-items:start}.hero-grid{align-items:center}.label{font:650 .69rem/1.5 var(--lx-sans);letter-spacing:.13em;text-transform:uppercase;color:#465c4c;margin:0 0 10px}.visit-hero h1{font:500 clamp(2.2rem,4.8vw,4.5rem)/1.03 var(--lx-serif);letter-spacing:-.035em;margin:.2rem 0 1rem;max-width:17ch}.hero-copy,.visits-section p{font-size:1rem;line-height:1.7;max-width:62ch}.visit-button{background:#2c4434;color:#fff;display:inline-flex;align-items:center;justify-content:center;padding:11px 19px;min-height:48px;text-decoration:none;border-radius:4px;margin:1rem 1rem .55rem 0;font-weight:650}.visit-button:hover{background:#1e3225}.visit-link,.learn a{color:#2c4936;text-underline-offset:4px}.fine{font-size:.84rem;line-height:1.5;margin:0;color:#394b3f}.fee-card{background:#f9f7ef;border:1px solid #cdd6c8;padding:clamp(20px,3.6vw,43px);border-radius:5px}.fee-card p{line-height:1.55}.fee-card .fee{font:500 clamp(2.4rem,5vw,4rem)/1.1 var(--lx-serif);margin:0 0 10px}.fee-card hr{border:0;border-top:1px solid #d4d9cc;margin:16px 0}.visits-section{padding:clamp(29px,5.5vw,72px) 0;color:#253b2d}.visits-section h2{font:500 clamp(1.9rem,4vw,3.2rem)/1.12 var(--lx-serif);letter-spacing:-.02em;margin:0 0 16px}.visits-section h3{font:500 1.4rem/1.2 var(--lx-serif);margin:0 0 7px}.deliverables{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:22px}.deliverables article{border-top:1px solid #98a593;padding:15px 12px 0 0}.deliverables .label,.visits-section>.label{font-size:.69rem}.learn{margin-top:21px}.examples{background:#f0eee4}.examples-grid{gap:16px}.examples-grid figure{margin:0;min-width:0;background:#faf8f1;border:1px solid #d2d6c9;padding:16px;border-radius:5px}.examples-grid svg{width:100%;height:auto;display:block}.examples-grid figcaption{font-size:.88rem;line-height:1.55;margin-top:12px;color:#3b5142}.quote-preview dl{margin:0}.quote-preview dt{font-weight:670;font-size:.9rem}.quote-preview dd{margin:0 0 9px 0;font-size:.88rem;line-height:1.45}.request-grid{scroll-margin-top:90px;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}.faq{border-top:1px solid #cdd5c8}.faq details{padding:12px 0;border-bottom:1px solid #cdd5c8}.faq summary{cursor:pointer;font-weight:650;padding:6px 0}.faq details p{margin:8px 0}.visit-wrap a:focus-visible,.faq summary:focus-visible{outline:3px solid #744a20;outline-offset:4px}@media(max-width:760px){.hero-grid,.request-grid,.examples-grid,.deliverables{grid-template-columns:1fr}.visit-button{width:100%;margin-right:0}.visit-link{display:inline-block;padding:8px 0}.hero-grid{gap:22px}.deliverables{gap:14px}.deliverables article{padding-top:12px}}
 </style>

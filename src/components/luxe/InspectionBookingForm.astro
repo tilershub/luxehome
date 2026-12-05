@@ -6,7 +6,7 @@
     <span aria-hidden="true">✓</span>
     <h2>Enquiry received.</h2>
     <p id="inspection-success-message">
-      We have received your enquiry and will contact you on WhatsApp to discuss your bathroom project.
+      We have received your request and will contact you on WhatsApp to confirm the property location and visit details.
       You can share photos and inspiration using the link below. No payment or site visit has been booked.
     </p>
     <a id="inspection-whatsapp-backup" href="#" target="_blank" rel="noopener noreferrer">
@@ -18,8 +18,8 @@
   <form id="inspection-request-form" method="post" onsubmit="event.preventDefault()">
     <div class="ibf-heading">
       <p class="lx-eyebrow">Free initial conversation</p>
-      <h2>Let's discuss your bathroom project.</h2>
-      <p>Complete bathroom renovations start from <strong>LKR 1.5M per bathroom</strong>. The first conversation is free.</p>
+      <h2>Tell us about your bathroom.</h2>
+      <p>Complete bathroom renovations start from <strong>LKR 1.5M per bathroom</strong>. Your first conversation is free.</p>
     </div>
 
     <input class="ibf-honeypot" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
@@ -44,11 +44,11 @@
     </div>
     <p class="ibf-help">You can share photos and your preferred start date later on WhatsApp.</p>
 
-    <label class="ibf-consent"><input type="checkbox" name="process_acknowledgement" required /><span>Please contact me about this enquiry by phone or WhatsApp. I understand the initial conversation is free and no payment or site visit is booked.</span></label>
+    <label class="ibf-consent"><input type="checkbox" name="process_acknowledgement" required /><span>Please contact me about this enquiry by phone or WhatsApp. I understand this is a request, not a confirmed appointment or payment.</span></label>
     <a href="https://wa.me/94774503744" target="_blank" rel="noopener noreferrer">Prefer WhatsApp? Discuss your bathroom →</a>
     <p id="inspection-error" class="ibf-error" role="alert" hidden></p>
     <button class="ibf-submit" id="inspection-submit" type="submit" disabled>
-      <span>Request a free callback</span>
+      <span>Request my site visit</span>
       <span hidden>Preparing your request…</span>
     </button>
     <p class="ibf-privacy">By submitting, you agree that BathSpace by LUXEhome may contact you about this enquiry. See our <a href="/privacy-policy">Privacy Policy</a>.</p>
@@ -181,7 +181,7 @@
       form.hidden = true;
       success.hidden = false;
       if (successMessage) {
-        successMessage.textContent = 'Your enquiry is saved. We will contact you on WhatsApp. You can use the link below to share photos and your preferred start date. No payment or site visit has been booked.';
+        successMessage.textContent = 'Your request is saved. We will contact you on WhatsApp to confirm your location and visit details. You can use the link below to share photos and your preferred start date. No payment or site visit has been booked.';
       }
       success.setAttribute("tabindex", "-1");
       success.focus();
