@@ -29,6 +29,7 @@ const imageDescription = status === 'completed' ? 'completed bathroom' : 'bathro
     <p class="lp-meta">
       {[project.location, project.area_label, project.duration_label].filter(Boolean).join(' · ')}
     </p>
+    {project.estimate_label && <p class="lp-meta">Recorded investment: <strong>{project.estimate_label}</strong></p>}
     {!cover && project.client_requirements && <p class="lp-summary">{project.client_requirements}</p>}
     <span class="lp-link">{status === 'completed' ? 'View project story' : 'View project progress'} <b aria-hidden="true">→</b></span>
   </div>

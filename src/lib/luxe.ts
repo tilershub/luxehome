@@ -1,3 +1,4 @@
+import { recoveredProjects } from './recovered-projects';
 import { publicProjectStory } from './project-presentation.mjs';
 import { resolveShopPricing } from './shop-pricing.mjs';
 /* ============================================================
@@ -99,6 +100,7 @@ export interface LuxeProject {
   rating: number | null; review_text: string | null; review_by: string | null;
   review_screenshot_url?: string | null;
   project_status?: 'completed' | 'in_progress' | 'proposed';
+  published: boolean;
   featured: boolean;
   created_at?: string;
   design?: Pick<Design, 'slug' | 'name' | 'collection'> | null;
@@ -214,14 +216,16 @@ export async function getDesignBySlug(slug: string): Promise<DesignFull | null> 
 }
 
 export async function getProjects(opts: { featured?: boolean; designId?: string } = {}): Promise<LuxeProject[]> {
+  const fallback = () => recoveredProjects.filter(p=>(!opts.featured||p.featured)&&(!opts.designId||p.design_id===opts.designId));
   const c = sb();
-  if (!c) return [];
+  if (!c) return fallback();
   let q = c.from('lx_projects')
     .select('*, design:lx_designs(slug,name,collection)')
     .order('created_at', { ascending: false });
   if (opts.featured) q = q.eq('featured', true);
   if (opts.designId) q = q.eq('design_id', opts.designId);
-  const { data } = await q;
+  const { data, error } = await q;
+  if(error){console.error('Project archive temporarily unavailable:',error.message);return fallback();}
   return (data ?? []) as LuxeProject[];
 }
 
@@ -238,14 +242,17 @@ export async function getProjectGalleryImages(): Promise<Map<string, string[]>> 
   return out;
 }
 
+export class ProjectArchiveUnavailable extends Error {}
 export async function getProjectBySlug(slug: string): Promise<ProjectFull | null> {
+  const fallback = () => {const recovered=recoveredProjects.find(p=>p.slug===slug);if(recovered)return recovered;throw new ProjectArchiveUnavailable('Original project archive temporarily unavailable');};
   const c = sb();
-  if (!c) return null;
-  const { data: project } = await c.from('lx_projects')
+  if (!c) return fallback();
+  const { data: project, error: projectError } = await c.from('lx_projects')
     .select('*, design:lx_designs(slug,name,collection)')
     .eq('slug', slug)
     .maybeSingle();
-  if (!project) return null;
+  if(projectError)return fallback();
+  if (!project || !project.published || project.project_status === 'proposed') return null;
 
   const [gallery, journey, crew, specifications] = await Promise.all([
     c.from('lx_project_gallery').select('image_url,sort_order').eq('project_id', project.id).order('sort_order'),

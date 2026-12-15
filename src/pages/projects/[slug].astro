@@ -2,13 +2,17 @@
 export const prerender = false;
 import LuxeLayout from '../../layouts/LuxeLayout.astro';
 import VideoCard from '../../components/luxe/VideoCard.astro';
-import { getProjectBySlug, youtubeEmbed, isYouTubeShort, type ProjectFull } from '../../lib/luxe';
+import { getProjectBySlug, ProjectArchiveUnavailable, youtubeEmbed, isYouTubeShort, type ProjectFull } from '../../lib/luxe';
 import { PROJECT_INITIATION, imageUrl, absoluteUrl, waLink } from '../../lib/luxe-config';
 import { breadcrumbSchema, jsonLd } from '../../lib/seo';
 
 const { slug } = Astro.params;
-const storedProject = await getProjectBySlug(slug!);
-const project: ProjectFull | null = storedProject;
+let project: ProjectFull | null = null;
+try { project = await getProjectBySlug(slug!); }
+catch(error) {
+  if (!(error instanceof ProjectArchiveUnavailable)) throw error;
+  return new Response('This original project record is temporarily unavailable. Explore the BathSpace project portfolio at https://luxehome.lk/projects.', {status:503, headers:{'Content-Type':'text/plain; charset=utf-8','Retry-After':'3600','Cache-Control':'no-store'}});
+}
 if (!project || !project.published || project.project_status === 'proposed') return new Response(null, { status: 404 });
 const status = project.project_status ?? 'completed';
 const ongoing = status === 'in_progress';
