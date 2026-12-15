@@ -1,5 +1,7 @@
 ---
 export const prerender = false;
+import RenovationFAQ from '../components/luxe/RenovationFAQ.astro';
+import { RENOVATION_SCOPE_FAQ, SCOPE_GUIDE_URL } from '../lib/luxe-pages';
 import LuxeLayout from '../layouts/LuxeLayout.astro';
 import { PUBLIC_INFO_PAGES, type PublicInfoPage } from '../lib/luxe-pages';
 import { getProjects } from '../lib/luxe';
@@ -15,7 +17,7 @@ const SEO: Record<string, { title: string; description: string; crumb: string }>
   'how-it-works': { crumb: 'How it works', title: 'How Bathroom Renovation Works in Sri Lanka | BathSpace', description: `Six documented stages from a free WhatsApp chat and ${SITE_VISIT_PRICE} site visit to construction, testing and handover by one accountable team.` },
   'bathroom-renovation': { crumb: 'Bathroom renovation', title: 'Complete Bathroom Renovation in Sri Lanka | BathSpace', description: 'Design-led bathroom renovation in Sri Lanka: plumbing, electrical, waterproofing, tiling, fixtures and handover by one accountable team.' },
   'materials-brands': { crumb: 'Materials & brands', title: 'Bathroom Materials & Brands We Use | BathSpace Sri Lanka', description: 'Swiss Bathware, Rocell, Swisstek, Tokyo Super 2K, S-lon and ACL: the named brands and systems specified in every BathSpace bathroom.' },
-  'pricing-guide': { crumb: 'Pricing guide', title: 'Bathroom Renovation Cost in Sri Lanka (2026) | BathSpace', description: 'Most complete bathroom renovations in Sri Lanka cost LKR 1.5M–2.0M per bathroom. See what changes the price and real recorded project values.' },
+  'pricing-guide': { crumb: 'Pricing guide', title: 'Bathroom Renovation Cost in Sri Lanka (2026) | BathSpace', description: 'BathSpace’s average bathroom renovation project price is LKR 1.5M. See what changes the price and real recorded project values.' },
   'warranty-aftercare': { crumb: 'Warranty & aftercare', title: 'Bathroom Renovation Warranty & Aftercare | BathSpace', description: '24-month workmanship warranty from documented handover, a 30-day handover review and manufacturer product cover on every BathSpace bathroom.' },
   'faq': { crumb: 'FAQ', title: 'Bathroom Renovation FAQ — Cost, Timeline & Warranty', description: `Answers on bathroom renovation cost in Sri Lanka, the ${SITE_VISIT_PRICE} site visit, timelines, warranties, multiple bathrooms and working outside Colombo.` },
   'terms': { crumb: 'Terms', title: 'Terms & Conditions | BathSpace by LUXEhome', description: 'Terms governing BathSpace quotations, approvals, variations, construction and handover.' },
@@ -29,7 +31,7 @@ if (!fallbackPage) return new Response(null, { status: 404 });
 const sb=createServerSupabase(import.meta.env as unknown as Record<string,string>);
 const {data:storedPage}=sb?await sb.from('lx_pages').select('title,eyebrow,lead,seo_title,meta_description,og_image').eq('slug',fallbackPage.slug).eq('published',true).maybeSingle():{data:null};
 const policyControlled = ['warranty-aftercare', 'warranty-terms', 'pricing-guide', 'payment-cancellation', 'how-it-works', 'faq'].includes(fallbackPage.slug);
-const storedOverrides = Object.fromEntries(Object.entries(storedPage || {}).filter(([key, value]) => value && !(policyControlled && key === 'lead')));
+const storedOverrides = Object.fromEntries(Object.entries(storedPage || {}).filter(([key, value]) => value && !(policyControlled && (key === 'lead' || (fallbackPage.slug === 'pricing-guide' && key === 'title')))));
 const page={...fallbackPage,...storedOverrides};
 const seo = SEO[page.slug];
 const seoTitle = (policyControlled ? seo?.title : storedPage?.seo_title || seo?.title) || `${page.title} — BathSpace by LUXEhome`;
@@ -46,6 +48,8 @@ const examples = page.slug === 'pricing-guide' ? (await getProjects()).filter(p 
   <section class="info-section"><div class="info-grid">{page.cards.map((card) => <article><h2>{card.title}</h2><p>{card.copy}</p></article>)}</div></section>
   {examples.length > 0 && <section class="info-section"><h2>Real projects. Recorded investments.</h2><p>These are historical project values, not current fixed-price offers. Compare the scope and finishes in each project story.</p><div class="info-grid">{examples.map(project=><article><h3>{project.title}</h3><p><strong>{project.estimate_label}</strong></p><p>{project.client_requirements}</p><a href={`/projects/${project.slug}`}>See scope, finishes &amp; project story →</a></article>)}</div></section>}
   <section class="info-cta"><div><p class="lx-eyebrow">Start with clarity</p><h2>Ready to discuss your home?</h2></div><a href={waLink(`Hi BathSpace! I am interested in ${page.title}`)} target="_blank" rel="noopener noreferrer">Talk on WhatsApp</a></section>
+  {['pricing-guide','bathroom-renovation','how-it-works','materials-brands'].includes(page.slug) && <RenovationFAQ items={page.slug === 'materials-brands' ? RENOVATION_SCOPE_FAQ.slice(2,5) : RENOVATION_SCOPE_FAQ} />}
+  {page.slug === 'faq' && <p class="info-section"><a href={SCOPE_GUIDE_URL}>Read what is included in an average LKR 1.5M bathroom renovation →</a></p>}
 </LuxeLayout>
 <style>
   .info-hero,.info-section,.info-cta{width:min(1100px,calc(100% - 34px));margin:auto}.info-hero{padding:clamp(3.5rem,8vw,6rem) 0 3rem}.info-hero h1{font-size:clamp(3.4rem,8vw,5.6rem);max-width:900px;margin:.7rem 0 1.3rem}.info-hero>p:not(.lx-eyebrow){font:500 1.35rem/1.45 var(--lx-serif);max-width:700px}.actions{display:flex;gap:.7rem;flex-wrap:wrap;margin-top:1.7rem}.info-section{padding:1.5rem 0 4rem}.info-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}.info-grid article{background:#fff;border:1px solid #2b322a16;border-radius:10px;padding:24px}.info-grid h2{font-size:1.7rem;margin-bottom:.7rem}.info-grid p{color:#586057}.info-cta{margin-bottom:4rem;background:var(--sage-deep);color:#fff;border-radius:14px;padding:42px;display:flex;justify-content:space-between;align-items:center;gap:25px}.info-cta .lx-eyebrow{color:var(--gold-soft)}.info-cta h2{font-size:clamp(2.2rem,5vw,3.4rem);margin:.3rem 0}.info-cta a{background:var(--gold);color:#fff;padding:12px 18px;border-radius:99px;text-decoration:none;white-space:nowrap}@media(max-width:800px){.info-grid{grid-template-columns:1fr}.info-cta{display:block;padding:30px 24px}.info-cta a{display:inline-flex;margin-top:15px}.actions a{width:100%}}
