@@ -2,10 +2,12 @@
 export const prerender = false;
 import LuxeLayout from '../../layouts/LuxeLayout.astro';
 import ProjectCard from '../../components/luxe/ProjectCard.astro';
-import { getProjects } from '../../lib/luxe';
+import { getProjects, projectUnavailableResponse, type LuxeProject } from '../../lib/luxe';
 import { waLink, imageUrl } from '../../lib/luxe-config';
 
-const projects = (await getProjects()).filter((project) => project.published);
+let projects: LuxeProject[];
+try { projects = (await getProjects({ strict: true })).filter(project => project.published); }
+catch (error) { console.error('Portfolio unavailable:', error); return projectUnavailableResponse(); }
 const portfolioOrder = [
   'nawala-complete-bathroom-renovation',
   'avissawella-bathroom-renovation',

@@ -4,7 +4,7 @@ export const prerender = false;
 
 import type { APIRoute } from 'astro';
 import { getPublishedPosts } from '../lib/luxe-blog';
-import { getProjects, getShopFixtures, getProjectGalleryImages } from '../lib/luxe';
+import { getProjects, getShopFixtures, getProjectGalleryImages, projectUnavailableResponse } from '../lib/luxe';
 
 const SITE = 'https://luxehome.lk';
 
@@ -25,9 +25,10 @@ const markdownImages = (markdown: string | null | undefined) =>
   [...(markdown ?? '').matchAll(/!\[[^\]]*\]\(([^)\s]+)/g)].map((m) => m[1]);
 
 export const GET: APIRoute = async () => {
+  try {
   const [posts, projects, products, gallery] = await Promise.all([
     getPublishedPosts(),
-    getProjects(),
+    getProjects({ strict: true }),
     getShopFixtures(),
     getProjectGalleryImages(),
   ]);
@@ -73,4 +74,5 @@ export const GET: APIRoute = async () => {
       },
     }
   );
+  } catch (error) { console.error('Content sitemap unavailable:', error); return projectUnavailableResponse(); }
 };

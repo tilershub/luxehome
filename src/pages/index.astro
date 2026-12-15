@@ -8,13 +8,15 @@ const homeSchema = jsonLd(renovationServiceSchema);
 import BathroomJourney from '../components/luxe/BathroomJourney.astro';
 import ProjectCard from '../components/luxe/ProjectCard.astro';
 import RenovationLead from '../components/luxe/RenovationLead.astro';
-import { getProjects } from '../lib/luxe';
+import { getProjects, type LuxeProject } from '../lib/luxe';
 import {
   WARRANTY_SCHEDULE,
   PROJECT_INITIATION,
 } from '../lib/luxe-config';
 
-const allProjects = await getProjects();
+let allProjects: LuxeProject[] = [];
+let projectsUnavailable = false;
+try { allProjects = await getProjects({ strict: true }); } catch (error) { projectsUnavailable = true; console.error('Homepage portfolio unavailable:', error); }
 const projects = allProjects
   .filter((project) => project.published && (project.project_status ?? 'completed') === 'completed')
   .sort((a, b) =>
@@ -69,7 +71,7 @@ const brandSystems = [
   </section>
   <section id="home-projects" class="wrap section" tabindex="-1">
     <header><div><p class="eyebrow">Real homes. Real transformations.</p><h2>See what comes to life.</h2></div><a href="/projects">All bathroom projects ↗</a></header>
-    {featuredProjects.length ? <div class="project-grid">{featuredProjects.slice(0,3).map(project=><ProjectCard project={project}/>)}</div> : <p>Explore our project stories, photographs and progress updates. <a href="/projects">View our projects →</a></p>}
+    {featuredProjects.length ? <div class="project-grid">{featuredProjects.slice(0,3).map(project=><ProjectCard project={project}/>)}</div> : <p>{projectsUnavailable ? 'Our completed-project archive is temporarily unavailable. Please try again shortly.' : 'Explore our project stories, photographs and progress updates.'} <a href="/projects">View our projects →</a></p>}
   </section>
   <BathroomJourney />
   <section class="behind section">

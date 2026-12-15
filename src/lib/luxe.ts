@@ -100,6 +100,7 @@ export interface LuxeProject {
   review_screenshot_url?: string | null;
   project_status?: 'completed' | 'in_progress' | 'proposed';
   featured: boolean;
+  published: boolean;
   created_at?: string;
   design?: Pick<Design, 'slug' | 'name' | 'collection'> | null;
 }
@@ -213,15 +214,27 @@ export async function getDesignBySlug(slug: string): Promise<DesignFull | null> 
   };
 }
 
-export async function getProjects(opts: { featured?: boolean; designId?: string } = {}): Promise<LuxeProject[]> {
+/** A failed CMS read must not be mistaken for an unpublished or deleted project. */
+export class ProjectDataUnavailable extends Error {
+  constructor() { super('Project records temporarily unavailable'); this.name = 'ProjectDataUnavailable'; }
+}
+export function projectUnavailableResponse(): Response {
+  return new Response('BathSpace project records are temporarily unavailable. Please try again shortly. Your completed project stories have not been removed by this page.', {
+    status: 503,
+    headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': '3600' },
+  });
+}
+
+export async function getProjects(opts: { featured?: boolean; designId?: string; strict?: boolean } = {}): Promise<LuxeProject[]> {
   const c = sb();
-  if (!c) return [];
+  if (!c) { if (opts.strict) throw new ProjectDataUnavailable(); return []; }
   let q = c.from('lx_projects')
     .select('*, design:lx_designs(slug,name,collection)')
     .order('created_at', { ascending: false });
   if (opts.featured) q = q.eq('featured', true);
   if (opts.designId) q = q.eq('design_id', opts.designId);
-  const { data } = await q;
+  const { data, error } = await q;
+  if (error) { console.error('Project list read failed:', error.message); if (opts.strict) throw new ProjectDataUnavailable(); return []; }
   return (data ?? []) as LuxeProject[];
 }
 
@@ -240,12 +253,13 @@ export async function getProjectGalleryImages(): Promise<Map<string, string[]>> 
 
 export async function getProjectBySlug(slug: string): Promise<ProjectFull | null> {
   const c = sb();
-  if (!c) return null;
-  const { data: project } = await c.from('lx_projects')
+  if (!c) throw new ProjectDataUnavailable();
+  const { data: project, error: projectError } = await c.from('lx_projects')
     .select('*, design:lx_designs(slug,name,collection)')
     .eq('slug', slug)
     .maybeSingle();
-  if (!project) return null;
+  if (projectError) { console.error('Project detail read failed:', projectError.message); throw new ProjectDataUnavailable(); }
+  if (!project || !project.published || project.project_status === 'proposed') return null;
 
   const [gallery, journey, crew, specifications] = await Promise.all([
     c.from('lx_project_gallery').select('image_url,sort_order').eq('project_id', project.id).order('sort_order'),
@@ -258,6 +272,8 @@ export async function getProjectBySlug(slug: string): Promise<ProjectFull | null
       .eq('project_id', project.id).order('sort_order'),
   ]);
 
+  const failed = [gallery, journey, crew, specifications].find(result => result.error);
+  if (failed?.error) { console.error('Project story child records failed:', failed.error.message); throw new ProjectDataUnavailable(); }
   return {
     ...(project as LuxeProject),
     story: publicProjectStory(project.story),
