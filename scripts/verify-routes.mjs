@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 // Prerendered routes must exist as files in dist/.
 const staticRoutes = [
+  '/', '/projects', '/blog', '/pricing-guide', '/faq', '/how-it-works', '/bathroom-renovation', '/materials-brands', '/warranty-aftercare', '/terms', '/warranty-terms', '/payment-cancellation', '/bathroom-designs', '/book-site-inspection', '/contact', '/bathroom-renovation-gampaha', '/overseas-bathroom-renovation', '/how-we-build',
   '/about', '/thank-you', '/cart',
   '/admin', '/admin/cms', '/admin/cms/projects',
   '/admin/operations', '/admin/operations/tasks',
@@ -18,13 +19,15 @@ const staticRoutes = [
 // appear in dist/ — they are served by the worker, so verify it was built and
 // that each page module made it into the bundle.
 const ssrRoutes = [
-  '/', '/designs', '/designs/[slug]', '/projects', '/projects/[slug]',
-  '/bathroom-designs', '/kitchen-designs', '/staircase-designs', '/floor-designs',
-  '/shop', '/shop/[slug]', '/blog', '/blog/[slug]', '/[page]',
-  '/team', '/contact', '/book-site-inspection', '/bathroom-renovation-gampaha', '/start', '/design-recommendation', '/whole-home-planner', '/how-we-build',
+  '/designs', '/designs/[slug]',
+  '/kitchen-designs', '/staircase-designs', '/floor-designs',
+  '/shop', '/shop/[slug]',
+  '/team', '/start', '/design-recommendation', '/whole-home-planner',
   '/content-sitemap.xml', '/api/meta-capi',
 ];
 
+const archive = JSON.parse(readFileSync('src/data/public-content.json','utf8'));
+staticRoutes.push(...archive.projects.map(p=>'/projects/'+p.slug),...archive.posts.map(p=>'/blog/'+p.slug),'/blog/what-is-included-in-1-5-million-bathroom-renovation');
 const missing = staticRoutes.filter((route) =>
   !existsSync(join('dist', route.slice(1), 'index.html'))
 );
