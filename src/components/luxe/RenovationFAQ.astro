@@ -1,0 +1,13 @@
+---
+import { SCOPE_GUIDE_URL } from '../../lib/luxe-pages';
+interface Props { items: Array<{ title: string; copy: string }>; heading?: string }
+const { items, heading = 'Bathroom renovation FAQs' } = Astro.props;
+---
+<section class="scope-faq" aria-label={heading}>
+  <h2>{heading}</h2>
+  {items.map(item => <details><summary>{item.title}</summary><p>{item.copy}</p></details>)}
+  <p class="scope-links"><a href={SCOPE_GUIDE_URL}>What is included in the average LKR 1.5M renovation?</a> · <a href="/faq">All FAQs</a></p>
+</section>
+<style>
+.scope-faq{width:min(1100px,calc(100% - 40px));margin:0 auto;padding:clamp(32px,6vw,70px) 0;color:#29392c}.scope-faq h2{font:500 clamp(1.9rem,4vw,3rem)/1.15 var(--lx-serif);margin:0 0 20px}.scope-faq details{border-top:1px solid #cdd5c8;padding:12px 0}.scope-faq details:last-of-type{border-bottom:1px solid #cdd5c8}.scope-faq summary{cursor:pointer;padding:8px 0;font-weight:600;line-height:1.5}.scope-faq details p{max-width:74ch;line-height:1.7;margin:6px 0 12px}.scope-faq a{color:#304532;text-underline-offset:4px}.scope-links{margin-top:20px;line-height:1.8}.scope-faq summary:focus-visible,.scope-faq a:focus-visible{outline:3px solid #744a20;outline-offset:4px}
+</style>
