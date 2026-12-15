@@ -1,5 +1,7 @@
 ---
 export const prerender = false;
+import RenovationFAQ from '../components/luxe/RenovationFAQ.astro';
+import { RENOVATION_SCOPE_FAQ } from '../lib/luxe-pages';
 import LuxeLayout from '../layouts/LuxeLayout.astro';
 import KeyHighlights from '../components/luxe/KeyHighlights.astro';
 import { PROJECT_INITIATION, BUILD_STAGES, WHY_LUXEHOME, WARRANTY_SCHEDULE } from '../lib/luxe-config';
@@ -85,6 +87,7 @@ const highlights = [
     <p>Start with a free phone or WhatsApp conversation. {PROJECT_INITIATION.copy} {PROJECT_INITIATION.design}</p>
     <a class="lx-btn-wa" href="/book-site-inspection">Discuss my bathroom</a>
   </section>
+  <RenovationFAQ items={RENOVATION_SCOPE_FAQ.slice(3)} heading="Construction and quality FAQs" />
 </LuxeLayout>
 
 <style>
