@@ -1,5 +1,7 @@
 ---
 export const prerender = false;
+import RenovationFAQ from '../components/luxe/RenovationFAQ.astro';
+import { RENOVATION_SCOPE_FAQ } from '../lib/luxe-pages';
 import LuxeLayout from '../layouts/LuxeLayout.astro';
 import RenovationLead from '../components/luxe/RenovationLead.astro';
 import { getProjects } from '../lib/luxe';
@@ -27,6 +29,7 @@ const amount = PROJECT_INITIATION.amount.toLocaleString('en-LK');
     </ol>
     <p>Planning the work from abroad? <a href="/overseas-bathroom-renovation">See how remote updates and approvals work.</a></p>
   </section>
+  <RenovationFAQ items={RENOVATION_SCOPE_FAQ.slice(0,4)} heading="Bathroom renovation questions in Gampaha" />
 </LuxeLayout>
 <style>
 .steps{width:min(1100px,calc(100% - 40px));margin:clamp(36px,6vw,80px) auto;color:#29392c}.steps h2{font:500 clamp(1.8rem,4vw,3rem)/1.12 var(--lx-serif)}.steps ol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;padding:0;list-style:none;counter-reset:step;margin:25px 0}.steps li{border:1px solid #d4dacf;padding:22px;counter-increment:step}.steps li::before{content:"0" counter(step);font:650 .8rem var(--lx-sans);color:#4e654f}.steps h3{font:500 1.36rem/1.2 var(--lx-serif);margin:9px 0}.steps p{line-height:1.6}.steps a{color:#304532;text-underline-offset:4px}@media(max-width:760px){.steps ol{grid-template-columns:1fr}}
