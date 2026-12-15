@@ -64,7 +64,7 @@ export const renovationServiceSchema = {
   provider: { '@id': ORG_ID },
   areaServed: { '@type': 'Country', name: 'Sri Lanka' },
   description:
-    'Complete bathroom renovation, starting with a site visit, layout plan and quotation. 3D design is included after project confirmation, followed by construction, testing and documented handover.',
+    'Complete bathroom renovation, starting with a site visit, layout plan and quotation. 3D design is included after project confirmation, followed by construction, testing and documented handover. Average project price LKR 1.5 million; final pricing is individually quoted.',
   offers: [
     {
       '@type': 'Offer',
@@ -72,16 +72,6 @@ export const renovationServiceSchema = {
       price: PROJECT_INITIATION.amount,
       priceCurrency: 'LKR',
       description: PROJECT_INITIATION.copy,
-    },
-    {
-      '@type': 'Offer',
-      name: 'Complete bathroom renovation',
-      priceSpecification: {
-        '@type': 'PriceSpecification',
-        minPrice: 1500000,
-        maxPrice: 2500000,
-        priceCurrency: 'LKR',
-      },
     },
   ],
 };
