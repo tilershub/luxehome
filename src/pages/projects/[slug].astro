@@ -1,11 +1,14 @@
 ---
-export const prerender = false;
+export const prerender = true;
 import LuxeLayout from '../../layouts/LuxeLayout.astro';
 import VideoCard from '../../components/luxe/VideoCard.astro';
-import { getProjectBySlug, youtubeEmbed, isYouTubeShort, type ProjectFull } from '../../lib/luxe';
+import { getProjectBySlug, getProjects, youtubeEmbed, isYouTubeShort, type ProjectFull } from '../../lib/luxe';
 import { PROJECT_INITIATION, imageUrl, absoluteUrl, waLink } from '../../lib/luxe-config';
 import { breadcrumbSchema, jsonLd } from '../../lib/seo';
 
+export async function getStaticPaths() {
+  return (await getProjects()).filter(p=>p.published && p.project_status !== 'proposed').map(p=>({params:{slug:p.slug}}));
+}
 const { slug } = Astro.params;
 const storedProject = await getProjectBySlug(slug!);
 const project: ProjectFull | null = storedProject;
