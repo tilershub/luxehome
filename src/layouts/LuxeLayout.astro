@@ -309,6 +309,25 @@ Astro.response.headers.set(
       </footer>
     )}
 
+    <!-- Preserve campaign attribution across internal pages and the enquiry form. -->
+    <script is:inline>
+      (function(){
+        var keys=['utm_source','utm_medium','utm_campaign','utm_content','utm_term','fbclid'];
+        try {
+          var current=new URLSearchParams(location.search);
+          var stored=JSON.parse(sessionStorage.getItem('bathspace-campaign') || '{}');
+          if(keys.some(function(k){return current.has(k);})) stored={};
+          keys.forEach(function(k){if(current.has(k)) stored[k]=current.get(k).slice(0,250);});
+          sessionStorage.setItem('bathspace-campaign',JSON.stringify(stored));
+          document.querySelectorAll('a[href^="/book-site-inspection"]').forEach(function(a){
+            var url=new URL(a.href,location.origin);
+            keys.forEach(function(k){if(stored[k]&&!url.searchParams.has(k))url.searchParams.set(k,stored[k]);});
+            a.href=url.pathname+url.search+url.hash;
+          });
+        }catch(e){/* Attribution must not block navigation. */}
+      })();
+    </script>
+
     <!-- Scroll reveal (respects prefers-reduced-motion via CSS) -->
     <script is:inline>
       (function () {
