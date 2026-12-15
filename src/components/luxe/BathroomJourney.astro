@@ -15,7 +15,7 @@ const posters=scenes.map(scene=>({
     <div class="tour-room" data-room aria-hidden="true"></div>
     <div class="tour-scenes">
       {scenes.map((scene,i)=><article class:list={['tour-scene',{'is-active':i===0}]} data-scene style={`--poster-position:${scene.position};--poster-mobile:${scene.mobile}`}>
-        <img class="tour-poster" data-poster data-src={posters[i].src} data-srcset={posters[i].srcset} src={i===0?posters[i].src:undefined} srcset={i===0?posters[i].srcset:undefined} sizes="100vw" width="1586" height="992" alt={`Bathroom design concept — ${scene.name.toLowerCase()} view`} decoding="async" fetchpriority={i===0?'high':'low'} />
+        <img class="tour-poster" data-poster data-src={posters[i].src} data-srcset={posters[i].srcset} src={i===0?posters[i].src:undefined} srcset={i===0?posters[i].srcset:undefined} sizes="100vw" width="1586" height="992" alt={`Bathroom design concept — ${scene.name.toLowerCase()} view`} decoding="async" loading="lazy" fetchpriority="low" />
         {i>0&&<noscript><img class="tour-poster" src={posters[i].src} srcset={posters[i].srcset} sizes="100vw" width="1586" height="992" loading="lazy" alt={`Bathroom design concept — ${scene.name.toLowerCase()} view`}/></noscript>}
         <div class="tour-shade"></div>
         <div class="tour-copy"><p class="tour-eyebrow">BathSpace by LUXEhome · Sri Lanka</p>
