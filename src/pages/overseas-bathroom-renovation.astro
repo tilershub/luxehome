@@ -1,5 +1,7 @@
 ---
 export const prerender = false;
+import RenovationFAQ from '../components/luxe/RenovationFAQ.astro';
+import { RENOVATION_SCOPE_FAQ, OVERSEAS_RENOVATION_FAQ } from '../lib/luxe-pages';
 import LuxeLayout from '../layouts/LuxeLayout.astro';
 import { PROJECT_INITIATION } from '../lib/luxe-config';
 
@@ -74,6 +76,7 @@ const steps = [
       </div>
     </section>
   </div>
+  <RenovationFAQ items={[...OVERSEAS_RENOVATION_FAQ,...RENOVATION_SCOPE_FAQ.slice(0,2)]} heading="FAQs for overseas homeowners" />
 </LuxeLayout>
 
 <style>
