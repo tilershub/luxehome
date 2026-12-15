@@ -2,7 +2,7 @@
 /* LUXEhome Journal article — server-rendered so CMS edits and new
    articles go live immediately. Unknown or unpublished slugs
    return a real 404. */
-export const prerender = false;
+export const prerender = true;
 
 import { marked } from 'marked';
 import LuxeLayout from '../../layouts/LuxeLayout.astro';
@@ -10,6 +10,9 @@ import { getPublishedPost, getPublishedPosts, readingTime, excerptOf, formatPost
 import { PROJECT_INITIATION, imageUrl } from '../../lib/luxe-config';
 import { breadcrumbSchema, faqSchema, ORG_ID } from '../../lib/seo';
 
+export async function getStaticPaths() {
+  return (await getPublishedPosts()).map(p=>({params:{slug:p.slug}}));
+}
 const { slug } = Astro.params;
 const post = slug ? await getPublishedPost(slug) : null;
 if (!post) return new Response(null, { status: 404 });
