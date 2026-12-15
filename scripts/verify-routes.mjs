@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 // Prerendered routes must exist as files in dist/.
 const staticRoutes = [
-  '/about', '/thank-you', '/cart',
+  '/', '/about', '/thank-you', '/cart',
   '/admin', '/admin/cms', '/admin/cms/projects',
   '/admin/operations', '/admin/operations/tasks',
   '/admin/cms/blog', '/admin/cms/pages', '/admin/cms/products', '/admin/cms/categories',
@@ -18,7 +18,7 @@ const staticRoutes = [
 // appear in dist/ — they are served by the worker, so verify it was built and
 // that each page module made it into the bundle.
 const ssrRoutes = [
-  '/', '/designs', '/designs/[slug]', '/projects', '/projects/[slug]',
+  '/designs', '/designs/[slug]', '/projects', '/projects/[slug]',
   '/bathroom-designs', '/kitchen-designs', '/staircase-designs', '/floor-designs',
   '/shop', '/shop/[slug]', '/blog', '/blog/[slug]', '/[page]',
   '/team', '/contact', '/book-site-inspection', '/bathroom-renovation-gampaha', '/start', '/design-recommendation', '/whole-home-planner', '/how-we-build',
