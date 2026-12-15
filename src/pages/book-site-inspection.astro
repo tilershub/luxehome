@@ -3,7 +3,7 @@ export const prerender = false;
 import LuxeLayout from '../layouts/LuxeLayout.astro';
 import InspectionBookingForm from '../components/luxe/InspectionBookingForm.astro';
 import { PROJECT_INITIATION, waLink } from '../lib/luxe-config';
-import { PROJECT_INITIATION_FAQ } from '../lib/luxe-pages';
+import { PROJECT_INITIATION_FAQ, RENOVATION_SCOPE_FAQ, SCOPE_GUIDE_URL } from '../lib/luxe-pages';
 
 const fee = PROJECT_INITIATION.amount.toLocaleString('en-LK');
 const whatsapp = waLink('Hi BathSpace, I have a question about the LKR 10,000 bathroom site visit. My property is in: ');
@@ -29,7 +29,7 @@ const deliverables = [
         <p class="fee">LKR {fee}</p>
         <p>Measurements, a custom layout plan and a written quotation.</p>
         <hr />
-        <p><strong>Usual renovation range: LKR 1.5M–2.0M.</strong><br />A budget guide, not a fixed quote. Larger or more complex bathrooms can cost more.</p>
+        <p><strong>Average project price: LKR 1.5M.</strong><br />A budget guide, not a fixed quote. Larger or more complex bathrooms can cost more.</p>
       </div>
     </div>
   </section>
@@ -77,7 +77,7 @@ const deliverables = [
     <div><p class="label">Next step</p><h2 id="request-heading">Request a site visit</h2><p>Share a few details. We’ll confirm your property location and visit details with you before arranging a date.</p><p>{PROJECT_INITIATION.design} You review and approve the design before construction begins.</p></div>
     <InspectionBookingForm />
   </section>
-  <section class="visit-wrap visits-section faq" aria-labelledby="questions-heading"><h2 id="questions-heading">Questions before you start</h2>{PROJECT_INITIATION_FAQ.map(item=><details><summary>{item.title}</summary><p>{item.copy}</p></details>)}</section>
+  <section class="visit-wrap visits-section faq" aria-labelledby="questions-heading"><h2 id="questions-heading">Questions before you start</h2>{[...PROJECT_INITIATION_FAQ,...RENOVATION_SCOPE_FAQ.slice(0,3)].map(item=><details><summary>{item.title}</summary><p>{item.copy}</p></details>)}<p><a href={SCOPE_GUIDE_URL}>See what is included in a complete bathroom renovation →</a></p></section>
 </LuxeLayout>
 <style>
 .visit-wrap{width:min(1120px,calc(100% - 40px));margin-inline:auto}.visit-hero{background:#e9ebdf;padding:clamp(35px,7vw,93px) 0;color:#24382b}.hero-grid,.request-grid,.examples-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(24px,5vw,74px);align-items:start}.hero-grid{align-items:center}.label{font:650 .69rem/1.5 var(--lx-sans);letter-spacing:.13em;text-transform:uppercase;color:#465c4c;margin:0 0 10px}.visit-hero h1{font:500 clamp(2.2rem,4.8vw,4.5rem)/1.03 var(--lx-serif);letter-spacing:-.035em;margin:.2rem 0 1rem;max-width:17ch}.hero-copy,.visits-section p{font-size:1rem;line-height:1.7;max-width:62ch}.visit-button{background:#2c4434;color:#fff;display:inline-flex;align-items:center;justify-content:center;padding:11px 19px;min-height:48px;text-decoration:none;border-radius:4px;margin:1rem 1rem .55rem 0;font-weight:650}.visit-button:hover{background:#1e3225}.visit-link,.learn a{color:#2c4936;text-underline-offset:4px}.fine{font-size:.84rem;line-height:1.5;margin:0;color:#394b3f}.fee-card{background:#f9f7ef;border:1px solid #cdd6c8;padding:clamp(20px,3.6vw,43px);border-radius:5px}.fee-card p{line-height:1.55}.fee-card .fee{font:500 clamp(2.4rem,5vw,4rem)/1.1 var(--lx-serif);margin:0 0 10px}.fee-card hr{border:0;border-top:1px solid #d4d9cc;margin:16px 0}.visits-section{padding:clamp(29px,5.5vw,72px) 0;color:#253b2d}.visits-section h2{font:500 clamp(1.9rem,4vw,3.2rem)/1.12 var(--lx-serif);letter-spacing:-.02em;margin:0 0 16px}.visits-section h3{font:500 1.4rem/1.2 var(--lx-serif);margin:0 0 7px}.deliverables{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:22px}.deliverables article{border-top:1px solid #98a593;padding:15px 12px 0 0}.deliverables .label,.visits-section>.label{font-size:.69rem}.learn{margin-top:21px}.examples{background:#f0eee4}.examples-grid{gap:16px}.examples-grid figure{margin:0;min-width:0;background:#faf8f1;border:1px solid #d2d6c9;padding:16px;border-radius:5px}.examples-grid svg{width:100%;height:auto;display:block}.examples-grid figcaption{font-size:.88rem;line-height:1.55;margin-top:12px;color:#3b5142}.quote-preview dl{margin:0}.quote-preview dt{font-weight:670;font-size:.9rem}.quote-preview dd{margin:0 0 9px 0;font-size:.88rem;line-height:1.45}.request-grid{scroll-margin-top:90px;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}.faq{border-top:1px solid #cdd5c8}.faq details{padding:12px 0;border-bottom:1px solid #cdd5c8}.faq summary{cursor:pointer;font-weight:650;padding:6px 0}.faq details p{margin:8px 0}.visit-wrap a:focus-visible,.faq summary:focus-visible{outline:3px solid #744a20;outline-offset:4px}@media(max-width:760px){.hero-grid,.request-grid,.examples-grid,.deliverables{grid-template-columns:1fr}.visit-button{width:100%;margin-right:0}.visit-link{display:inline-block;padding:8px 0}.hero-grid{gap:22px}.deliverables{gap:14px}.deliverables article{padding-top:12px}}

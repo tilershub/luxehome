@@ -19,15 +19,15 @@ const [featured, ...rest] = filtered;
 ---
 
 <LuxeLayout
-  title="Bathroom Ideas & Advice — BathSpace by LUXEhome"
+  title="Bathroom Renovation Guides Sri Lanka | BathSpace Journal"
   description="Practical bathroom renovation, materials, waterproofing, quotation and construction guidance from BathSpace by LUXEhome."
   ogImage={featured?.cover_image || undefined}
   ogImageAlt="The BathSpace bathroom renovation journal"
 >
   <section class="journal-hero">
     <p class="lx-eyebrow lxr">The BathSpace journal</p>
-    <h1 class="lxr">Better decisions make better homes.</h1>
-    <p class="lxr">Clear advice about design, materials, quotations and construction — written for homeowners.</p>
+    <h1 class="lxr">Bathroom renovation guides for Sri Lankan homes.</h1>
+    <p class="lxr">Practical guides to bathroom renovation costs, design, plumbing, waterproofing and construction — written for Sri Lankan homeowners.</p>
     {categories.length > 0 && (
       <nav class="journal-filter lxr" aria-label="Article categories">
         <a href="/blog" class:list={{ active: !activeCategory }}>All articles</a>

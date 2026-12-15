@@ -36,8 +36,8 @@ const faqs = [
   { q: 'What is the most popular bathroom design in Sri Lanka right now?', a: 'Modern bathrooms with large-format tiles, a walk-in shower behind a glass partition, a wall-hung WC with a concealed cistern, a floating vanity and a lit mirror. This layout separates wet and dry areas and is easy to keep clean in a humid climate.' },
   { q: 'What tiles are best for a bathroom in Sri Lanka?', a: 'Use anti-slip, matt or textured tiles on the floor and in the shower, and larger glazed tiles on the walls. Large formats reduce grout lines, which means less staining and easier cleaning.' },
   { q: 'How do I design a small bathroom so it feels bigger?', a: 'Keep the floor clear with a wall-hung WC and vanity, use a clear glass shower partition, choose light colours and large tiles, add a mirror cabinet and plan good lighting.' },
-  { q: 'Can I see a 3D design of my bathroom before work starts?', a: 'Yes. BathSpace by LUXEhome prepares a measured layout, 3D images and a walkthrough video after a site visit, so you can approve the design before construction.' },
-  { q: 'How much does a designed bathroom cost in Sri Lanka?', a: 'A complete, design-led bathroom typically costs LKR 1.5 million to 2.5 million per bathroom, depending on size, layout changes and the fixtures you choose.' },
+  { q: 'Can I see a 3D design of my bathroom before work starts?', a: 'Yes. BathSpace by LUXEhome prepares a measured layout, 3D images and a walkthrough video after you confirm the renovation, so you can approve the design before construction. The LKR 10,000 site visit includes a measured layout and quotation.' },
+  { q: 'How much does a designed bathroom cost in Sri Lanka?', a: 'Our average complete bathroom project price is LKR 1.5 million. Your actual quotation depends on size, layout changes and selected fixtures.' },
 ];
 
 const guides = posts.slice(0, 6);
@@ -144,6 +144,7 @@ const faqLd = JSON.stringify({ '@context': 'https://schema.org', ...faqSchema(fa
         {faqs.map((f) => <details><summary>{f.q}</summary><p>{f.a}</p></details>)}
         <div class="bd-actions"><a class="bd-primary" href="/book-site-inspection?utm_source=website&utm_medium=internal&utm_campaign=bathroom_designs">Talk to a designer</a></div>
       </div>
+      <div class="bd-inner"><p><a href="/blog/what-is-included-in-1-5-million-bathroom-renovation">What is included in the average LKR 1.5M renovation?</a></p></div>
     </section>
   </div>
 </LuxeLayout>
