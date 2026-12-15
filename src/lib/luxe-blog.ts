@@ -7,6 +7,7 @@
    ============================================================ */
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { editorialPosts } from './editorial-posts';
 import { LUXE_SUPABASE_KEY, LUXE_SUPABASE_URL } from './luxe-supabase';
 
 export interface JournalPost {
@@ -37,7 +38,14 @@ function sb(): SupabaseClient {
   return _client;
 }
 
-/** All published articles, newest first. Empty list on any failure. */
+/** Merge source-managed guides with published CMS entries, preferring CMS edits. */
+function mergePosts(posts: JournalPost[]): JournalPost[] {
+  const bySlug = new Map(editorialPosts.map(post => [post.slug, post]));
+  for (const post of posts) bySlug.set(post.slug, post);
+  return [...bySlug.values()].sort((a,b) => b.pub_date.localeCompare(a.pub_date) || b.updated_at.localeCompare(a.updated_at));
+}
+
+/** All published articles, newest first; editorial guides remain available during CMS outages. */
 export async function getPublishedPosts(): Promise<JournalPost[]> {
   try {
     const { data, error } = await sb()
@@ -46,15 +54,16 @@ export async function getPublishedPosts(): Promise<JournalPost[]> {
       .eq('status', 'published')
       .order('pub_date', { ascending: false })
       .order('created_at', { ascending: false });
-    if (error) return [];
-    return (data as JournalPost[]) ?? [];
+    if (error) return mergePosts([]);
+    return mergePosts((data as JournalPost[]) ?? []);
   } catch {
-    return [];
+    return mergePosts([]);
   }
 }
 
 /** A single published article by slug, or null. */
 export async function getPublishedPost(slug: string): Promise<JournalPost | null> {
+  const editorial = editorialPosts.find(post => post.slug === slug) ?? null;
   try {
     const { data, error } = await sb()
       .from('blog_posts')
@@ -62,10 +71,10 @@ export async function getPublishedPost(slug: string): Promise<JournalPost | null
       .eq('status', 'published')
       .eq('slug', slug)
       .maybeSingle();
-    if (error) return null;
-    return (data as JournalPost) ?? null;
+    if (error) return editorial;
+    return (data as JournalPost) ?? editorial;
   } catch {
-    return null;
+    return editorial;
   }
 }
 
