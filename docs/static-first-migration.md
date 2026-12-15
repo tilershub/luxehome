@@ -1,0 +1,16 @@
+# BathSpace static-first migration (not ready for production)
+
+The current site serves public projects from Supabase. Supabase returned HTTP 402 in production logs and the SQL connector could not authenticate. Do not delete or disconnect the old project: the original content and private CRM records are not recovered.
+
+## Restore public content before any deployment
+1. Restore Supabase read access or obtain the original published database export and public media backup.
+2. Install dependencies using npm ci; run npm run export:public-content. The export is read-only, uses the existing public key, preserves project details, construction stages, specifications, galleries, crew, videos, reviews, actual investment, published CMS articles and public page overrides. It copies original images to public/archive/media using content hashes. For additional trusted image origins set PUBLIC_MEDIA_HOSTS to a reviewed comma-separated list. No unpublished records, private enquiries or admin data are exported.
+3. Review the resulting public archive and all original photographs. Confirm the seven known project slugs and all additional published records. If a known slug was legitimately unpublished, document the change before adjusting the guard. Commit the verified JSON and copied media only; never publish private data. Do not bypass the archive verification.
+4. Run npm run verify:public-content, npm run build and npm run verify:routes. Validate all original case studies and all articles in a preview, original costs, photo galleries, progress stages, category filtering, mobile layout, SEO URLs, sitemaps and tracking.
+5. D1 database bathspace-operations was created and inspection_requests table verified. The migration branch provides a write-only same-origin endpoint and booking-form integration. Before launch, verify spam protection/rate limits, real enquiry save, operational access and analytics. Export/import old private enquiries separately with access control; confirm an authorized staff workflow for new D1 enquiries (existing Supabase admin CRM is NOT migrated yet). Until then keep the old live form and admin unchanged. Never expose customer data in GitHub or a static file.
+6. The shop, team, admin login, private operations, old CRM and other legacy APIs are deliberately not converted in this stage. Inventory and migrate these independently, preserving authentication/authorization. Use D1 for appropriate private data; don't expose sensitive records in public assets.
+7. Only after backup verification, successful preview and approved cutover, merge and verify production. Roll back by reverting the migration commit/deployment. No billing upgrade was performed.
+
+Public homepage, project listing/detail, journal listing/detail, informational routes, booking and contact, local and overseas landing pages and designs/build guides are pre-rendered on this branch. Keep the Cloudflare Worker for API routes; it does not need to query the database for these pre-rendered pages. Update public content in the archive/rebuild; existing CMS edits are not automatically published to static pages until a publishing workflow is implemented.
+
+The manifest starts incomplete intentionally. Build verification must fail until the actual archive is recovered. Do not commit invented substitute projects or empty archive as a completed migration.
