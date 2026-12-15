@@ -100,6 +100,7 @@ export interface LuxeProject {
   rating: number | null; review_text: string | null; review_by: string | null;
   review_screenshot_url?: string | null;
   project_status?: 'completed' | 'in_progress' | 'proposed';
+  published: boolean;
   featured: boolean;
   created_at?: string;
   design?: Pick<Design, 'slug' | 'name' | 'collection'> | null;
