@@ -1,3 +1,4 @@
+import { requirePublicSnapshot } from './public-snapshot';
 import { publicProjectStory } from './project-presentation.mjs';
 import { resolveShopPricing } from './shop-pricing.mjs';
 /* ============================================================
@@ -99,6 +100,7 @@ export interface LuxeProject {
   rating: number | null; review_text: string | null; review_by: string | null;
   review_screenshot_url?: string | null;
   project_status?: 'completed' | 'in_progress' | 'proposed';
+  published: boolean;
   featured: boolean;
   created_at?: string;
   design?: Pick<Design, 'slug' | 'name' | 'collection'> | null;
@@ -213,60 +215,17 @@ export async function getDesignBySlug(slug: string): Promise<DesignFull | null> 
   };
 }
 
+// The public portfolio is read exclusively from the reviewed, versioned archive.
 export async function getProjects(opts: { featured?: boolean; designId?: string } = {}): Promise<LuxeProject[]> {
-  const c = sb();
-  if (!c) return [];
-  let q = c.from('lx_projects')
-    .select('*, design:lx_designs(slug,name,collection)')
-    .order('created_at', { ascending: false });
-  if (opts.featured) q = q.eq('featured', true);
-  if (opts.designId) q = q.eq('design_id', opts.designId);
-  const { data } = await q;
-  return (data ?? []) as LuxeProject[];
+  return requirePublicSnapshot().projects.filter(p => (!opts.featured || p.featured) && (!opts.designId || p.design_id === opts.designId));
 }
-
-/** Gallery image URLs per project id, for the image sitemap. */
 export async function getProjectGalleryImages(): Promise<Map<string, string[]>> {
-  const c = sb();
-  const out = new Map<string, string[]>();
-  if (!c) return out;
-  const { data } = await c.from('lx_project_gallery').select('project_id,image_url,sort_order').order('sort_order');
-  for (const row of (data ?? []) as Array<{ project_id: string; image_url: string | null }>) {
-    if (!row.image_url) continue;
-    out.set(row.project_id, [...(out.get(row.project_id) ?? []), row.image_url]);
-  }
-  return out;
+  return new Map(requirePublicSnapshot().projects.map(p => [p.id,p.gallery.map(g=>g.image_url)]));
 }
-
 export async function getProjectBySlug(slug: string): Promise<ProjectFull | null> {
-  const c = sb();
-  if (!c) return null;
-  const { data: project } = await c.from('lx_projects')
-    .select('*, design:lx_designs(slug,name,collection)')
-    .eq('slug', slug)
-    .maybeSingle();
-  if (!project) return null;
-
-  const [gallery, journey, crew, specifications] = await Promise.all([
-    c.from('lx_project_gallery').select('image_url,sort_order').eq('project_id', project.id).order('sort_order'),
-    // Select all fields so deployments remain compatible while the additive
-    // diary-photo column migration is being rolled out.
-    c.from('lx_project_journey').select('*').eq('project_id', project.id).order('sort_order'),
-    c.from('lx_project_crew').select('name,role,photo_url,tilershub_verified,sort_order').eq('project_id', project.id).order('sort_order'),
-    c.from('lx_project_specifications')
-      .select('id,section,category,item_name,brand,model_code,specification,sort_order,image_url,catalog_item_id,catalog_item:lx_fixture_library(image_url,slug,for_sale,sale_price_lkr,sale_unit,sale_availability)')
-      .eq('project_id', project.id).order('sort_order'),
-  ]);
-
-  return {
-    ...(project as LuxeProject),
-    story: publicProjectStory(project.story),
-    duration_label: project.duration_label === "Complete bathroom renovation" ? null : project.duration_label,
-    specifications: (specifications.data ?? []) as ProjectSpecification[],
-    gallery: gallery.data ?? [],
-    journey: journey.data ?? [],
-    crew: crew.data ?? [],
-  };
+  const p = requirePublicSnapshot().projects.find(p=>p.slug===slug);
+  if (!p) return null;
+  return {...p,story:publicProjectStory(p.story),duration_label:p.duration_label === 'Complete bathroom renovation' ? null : p.duration_label};
 }
 
 export interface ShopFixture {

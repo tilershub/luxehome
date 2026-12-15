@@ -19,7 +19,7 @@
     <div class="ibf-heading">
       <p class="lx-eyebrow">Free initial conversation</p>
       <h2>Tell us about your bathroom.</h2>
-      <p>Complete bathroom renovations start from <strong>LKR 1.5M per bathroom</strong>. Your first conversation is free.</p>
+      <p>Average project price: <strong>LKR 1.5M per bathroom</strong>. Your first conversation is free.</p>
     </div>
 
     <input class="ibf-honeypot" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
@@ -56,11 +56,8 @@
 </div>
 
 <script>
-  import { createClient } from '@supabase/supabase-js';
-  import { LUXE_SUPABASE_KEY, LUXE_SUPABASE_URL } from '../../lib/luxe-supabase';
-  import { PROJECT_INITIATION, waLink } from '../../lib/luxe-config';
+  import { waLink } from '../../lib/luxe-config';
 
-  const supabase = createClient(LUXE_SUPABASE_URL, LUXE_SUPABASE_KEY);
 
   const form = document.getElementById('inspection-request-form') as HTMLFormElement | null;
   const success = document.getElementById('inspection-success') as HTMLElement | null;
@@ -95,9 +92,6 @@
         return;
       }
 
-      // Preserve the existing scope categories for the lead queue, and keep the exact count in its notes.
-      const bathroomScope = bathroomCount === 1 ? 'One bathroom' : 'Several bathrooms';
-      const leadStage = 'Considering project';
       if (errorNotice) {
         errorNotice.hidden = true;
         errorNotice.textContent = '';
@@ -108,45 +102,18 @@
       submit.children[0]?.setAttribute('hidden', '');
       submit.children[1]?.removeAttribute('hidden');
 
-      const queueNotes = [
-        `Bathrooms: ${bathroomCount}`,
-        'Complete renovations start from LKR 1.5M per bathroom.',
-        `Enquiry stage: ${leadStage}`,
-        sourceProject ? `Source project: ${sourceProject}` : '',
-        'Initial conversation is free; no payment or appointment requested.',
-        PROJECT_INITIATION.copy,
-        PROJECT_INITIATION.design,
-      ].filter(Boolean).join('\n');
-
       // Only one authoritative record. Do not claim success or fire Lead events
       // until the database has confirmed that the application was accepted.
       const metaEventId = crypto.randomUUID();
       const attribution = new URLSearchParams(window.location.search);
       try {
-        const { error } = await supabase.from('lx_site_inspections').insert({
-          name,
-          phone,
-          email: null,
-          location,
-          space_slug: 'bathrooms',
-          preferred_date: null,
-          preferred_time: null,
-          notes: queueNotes,
-          bathroom_scope: bathroomScope,
-          budget_expectation: null,
-          project_timing: null,
-          lead_stage: leadStage,
-          source_url: window.location.href,
-          status: 'new',
-          meta_event_id: metaEventId,
-          fbclid: attribution.get('fbclid') || null,
-          utm_source: attribution.get('utm_source') || null,
-          utm_medium: attribution.get('utm_medium') || null,
-          utm_campaign: attribution.get('utm_campaign') || null,
-          utm_content: attribution.get('utm_content') || null,
-          utm_term: attribution.get('utm_term') || null,
+        const response=await fetch('/api/inspection-request',{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({id:metaEventId,name,phone,location,bathroom_count:bathroomCount,source_project:sourceProject,consent:data.has('process_acknowledgement'),website:formValue(data,'website'),...Object.fromEntries(['fbclid','utm_source','utm_medium','utm_campaign','utm_content','utm_term'].map(key=>[key,attribution.get(key)||'']))})
         });
-        if(error) throw error;
+        if(!response.ok)throw new Error('Enquiry not accepted');
+
       } catch (error) {
         console.error('[BathSpace] Consultation submission failed:', error);
         if(errorNotice){

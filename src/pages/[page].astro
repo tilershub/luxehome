@@ -1,12 +1,12 @@
 ---
-export const prerender = false;
+export const prerender = true;
 import RenovationFAQ from '../components/luxe/RenovationFAQ.astro';
 import { RENOVATION_SCOPE_FAQ, SCOPE_GUIDE_URL } from '../lib/luxe-pages';
 import LuxeLayout from '../layouts/LuxeLayout.astro';
 import { PUBLIC_INFO_PAGES, type PublicInfoPage } from '../lib/luxe-pages';
 import { getProjects } from '../lib/luxe';
 import { SITE_VISIT_PRICE, waLink } from '../lib/luxe-config';
-import { createServerSupabase } from '../lib/supabase';
+import { requirePublicSnapshot } from '../lib/public-snapshot';
 import { faqSchema, breadcrumbSchema, renovationServiceSchema, jsonLd } from '../lib/seo';
 
 /* Search titles and descriptions. Headlines on these pages are brand copy
@@ -24,12 +24,14 @@ const SEO: Record<string, { title: string; description: string; crumb: string }>
   'warranty-terms': { crumb: 'Warranty terms', title: 'Warranty Terms | BathSpace by LUXEhome', description: 'BathSpace workmanship warranty terms: 24 months from documented handover, what is covered, what is not, and how to report a defect.' },
   'payment-cancellation': { crumb: 'Payments', title: 'Payment Stages & Cancellation | BathSpace by LUXEhome', description: `How BathSpace bathroom renovation payments work: ${SITE_VISIT_PRICE} site visit and construction payments tied to documented milestones.` },
 };
+export function getStaticPaths() {
+  return PUBLIC_INFO_PAGES.filter(p=>p.slug !== 'team').map(p=>({params:{page:p.slug}}));
+}
 const fallbackPage = PUBLIC_INFO_PAGES.find((entry) => entry.slug === Astro.params.page && entry.slug !== 'team') as PublicInfoPage | undefined;
 // Unknown slugs return a real 404 (Astro renders src/pages/404.astro).
 // Redirecting them to the homepage created soft 404s and duplicate content.
 if (!fallbackPage) return new Response(null, { status: 404 });
-const sb=createServerSupabase(import.meta.env as unknown as Record<string,string>);
-const {data:storedPage}=sb?await sb.from('lx_pages').select('title,eyebrow,lead,seo_title,meta_description,og_image').eq('slug',fallbackPage.slug).eq('published',true).maybeSingle():{data:null};
+const storedPage = requirePublicSnapshot().pages.find(p=>p.slug===fallbackPage.slug);
 const policyControlled = ['warranty-aftercare', 'warranty-terms', 'pricing-guide', 'payment-cancellation', 'how-it-works', 'faq'].includes(fallbackPage.slug);
 const storedOverrides = Object.fromEntries(Object.entries(storedPage || {}).filter(([key, value]) => value && !(policyControlled && (key === 'lead' || (fallbackPage.slug === 'pricing-guide' && key === 'title')))));
 const page={...fallbackPage,...storedOverrides};

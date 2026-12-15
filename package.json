@@ -8,9 +8,10 @@
     "verify:routes": "node scripts/verify-routes.mjs",
     "preview": "astro preview",
     "deploy": "npm run build && wrangler deploy",
-    "postinstall": "npm run build",
-    "prebuild": "node scripts/prepare-bathroom-assets.mjs",
-    "predev": "node scripts/prepare-bathroom-assets.mjs"
+    "prebuild": "npm run verify:public-content && node scripts/prepare-bathroom-assets.mjs",
+    "predev": "node scripts/prepare-bathroom-assets.mjs",
+    "export:public-content": "node scripts/export-public-content.mjs",
+    "verify:public-content": "node scripts/verify-public-content.mjs"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^12.6.13",

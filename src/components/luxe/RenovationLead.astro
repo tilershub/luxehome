@@ -56,6 +56,16 @@ const whatsapp = waLink(gampaha
   </div>
 </section>
 <script>
+  // Preserve ad attribution when the landing page is pre-rendered.
+  for (const a of document.querySelectorAll<HTMLAnchorElement>('.lead-cta')) {
+    const target = new URL(a.href, location.origin);
+    const current = new URLSearchParams(location.search);
+    for (const key of ['utm_source','utm_medium','utm_campaign','utm_content','utm_term','fbclid']) {
+      const value=current.get(key); if(value)target.searchParams.set(key,value.slice(0,250));
+    }
+    a.href=target.pathname+target.search;
+  }
+
   document.querySelectorAll<HTMLAnchorElement>('[data-renovation-whatsapp]').forEach((link) => {
     link.addEventListener('click', () => {
       const analytics = (window as Window & { gtag?: (...args: unknown[]) => void }).gtag;
