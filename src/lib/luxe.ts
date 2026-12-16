@@ -95,6 +95,8 @@ export interface LuxeProject {
   completed_label: string | null; story: string | null;
   client_requirements?: string | null; estimate_label?: string | null;
   before_image_url: string | null; after_image_url: string | null;
+  after_image_srcset?: string;
+  after_image_alt?: string;
   video_url: string | null;
   episode_1_url: string | null; episode_2_url: string | null;
   rating: number | null; review_text: string | null; review_by: string | null;

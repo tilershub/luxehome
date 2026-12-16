@@ -101,8 +101,9 @@ const reviewSchema = hasReview && project.rating ? JSON.stringify({
           {heroImages.map((url, i) => (
             <figure class="ps-carousel-slide">
               <img src={url}
+                srcset={url === project.after_image_url ? project.after_image_srcset : undefined}
                 sizes="(max-width: 720px) calc(100vw - 32px), 1000px"
-                alt={`${ongoing ? 'Bathroom renovation in progress' : 'Completed bathroom renovation'}${project.location ? ` in ${project.location}` : ''} by BathSpace — ${project.title}, view ${i + 1} of ${heroImages.length}`}
+                alt={(url === project.after_image_url && project.after_image_alt) || `${ongoing ? 'Bathroom renovation in progress' : 'Completed bathroom renovation'}${project.location ? ` in ${project.location}` : ''} by BathSpace — ${project.title}, view ${i + 1} of ${heroImages.length}`}
                 loading={i === 0 ? 'eager' : 'lazy'} decoding="async"
                 width="1200" height="900" />
             </figure>
