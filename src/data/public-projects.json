@@ -8,9 +8,9 @@
       "title": "Seelawihara Foundation — Five New Bathrooms",
       "location": "Naiwala, Gampaha",
       "design_id": null,
-      "duration_label": null,
+      "duration_label": "6 November – 31 December 2026 (planned)",
       "completed_label": "Ceiling painting in progress",
-      "story": "BathSpace by LUXEhome is constructing five new bathrooms at Seelawihara Foundation in Naiwala, Gampaha. This is a new construction project, not a renovation of existing bathrooms. The total project contract value is LKR 2,720,000 for the five bathrooms, with tiles and bathware supplied by the client.\n\nThe team began with an on-site survey, establishing a 1,000 mm reference level, taking actual measurements and preparing construction drawings to coordinate the proposed designs with the site conditions. The drawings and work sequence were discussed with the plumbers, civil workers and other trades before construction started.\n\nPPR water-supply pipework and fittings were installed first. All five bathroom plumbing systems were pressure-tested and no leakage was observed during the tests. The team then completed the internal civil work, including the concrete floor base, encasement of the wastewater lines, niches, benches and dummy walls required by the designs. Electrical wiring is coordinated with the main project team.\n\nThe civil and plumbing work is complete. Ceiling painting is currently underway; no new ceiling installation is included in the scope. Further construction-stage photographs, test documentation and progress updates will be added when available.",
+      "story": "BathSpace by LUXEhome is constructing five new bathrooms at Seelawihara Foundation in Naiwala, Gampaha. The project commenced on 6 November 2026, with handover scheduled on or before 31 December 2026. This is a new construction project, not a renovation of existing bathrooms. The total project contract value is LKR 2,720,000 for the five bathrooms, with tiles and bathware supplied by the client.\n\nThe team began with an on-site survey, establishing a 1,000 mm reference level, taking actual measurements and preparing construction drawings to coordinate the proposed designs with the site conditions. The drawings and work sequence were discussed with the plumbers, civil workers and other trades before construction started.\n\nPPR water-supply pipework and fittings were installed first. All five bathroom plumbing systems were pressure-tested and no leakage was observed during the tests. The team then completed the internal civil work, including the concrete floor base, encasement of the wastewater lines, niches, benches and dummy walls required by the designs. Electrical wiring is coordinated with the main project team.\n\nThe civil and plumbing work is complete. Ceiling painting is currently underway; no new ceiling installation is included in the scope. Further construction-stage photographs, test documentation and progress updates will be added when available.",
       "before_image_url": null,
       "after_image_url": null,
       "video_url": null,
@@ -34,7 +34,7 @@
       "journey": [
         {
           "stage": "Site survey and reference levels",
-          "date_label": null,
+          "date_label": "6 November 2026",
           "note": "Established the 1,000 mm reference level, measured each bathroom and prepared construction drawings based on actual site measurements. Checked drawings against the proposed designs.",
           "issue": null,
           "fix": null,
@@ -84,6 +84,15 @@
           "issue": null,
           "fix": null,
           "sort_order": 6,
+          "image_urls": []
+        },
+        {
+          "stage": "Final handover — planned",
+          "date_label": "On or before 31 December 2026",
+          "note": "Target for completion and handover of all five bathrooms. Actual handover remains to be confirmed.",
+          "issue": null,
+          "fix": null,
+          "sort_order": 7,
           "image_urls": []
         }
       ],
