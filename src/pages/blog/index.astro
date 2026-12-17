@@ -1,7 +1,7 @@
 ---
 /* LUXEhome Journal — server-rendered so CMS-published articles
    appear immediately without a site rebuild. */
-export const prerender = false;
+export const prerender = true;
 
 import LuxeLayout from '../../layouts/LuxeLayout.astro';
 import { getPublishedPosts, readingTime, excerptOf, formatPostDate } from '../../lib/luxe-blog';
@@ -10,12 +10,9 @@ import { PROJECT_INITIATION, imageUrl } from '../../lib/luxe-config';
 const posts = await getPublishedPosts();
 const categories = [...new Set(posts.map((post) => post.category).filter(Boolean))] as string[];
 
-const activeCategory = Astro.url.searchParams.get('category');
-const filtered = activeCategory
-  ? posts.filter((post) => post.category === activeCategory)
-  : posts;
-
-const [featured, ...rest] = filtered;
+const activeCategory: string | null = null;
+const filtered=posts;
+const [featured,...rest]=filtered;
 ---
 
 <LuxeLayout
@@ -54,7 +51,7 @@ const [featured, ...rest] = filtered;
   )}
 
   {featured && (
-    <section class="journal-featured lxr" aria-labelledby="featured-title">
+    <section class="journal-featured lxr" data-blog-category={featured.category ?? ""} aria-labelledby="featured-title">
       <a class="journal-featured-card" href={`/blog/${featured.slug}`}>
         <div class="journal-featured-art">
           {featured.cover_image
@@ -78,7 +75,7 @@ const [featured, ...rest] = filtered;
     <section class="journal-grid-wrap" aria-label="All articles">
       <div class="journal-grid">
         {rest.map((post) => (
-          <a class="journal-card lxr" href={`/blog/${post.slug}`}>
+          <a class="journal-card lxr" data-blog-category={post.category ?? ""} href={`/blog/${post.slug}`}>
             <div class="journal-card-art">
               {post.cover_image
                 ? <img src={imageUrl(post.cover_image, 700, 480)} alt="" loading="lazy" width="700" height="480" />
@@ -105,6 +102,13 @@ const [featured, ...rest] = filtered;
     <a href="/book-site-inspection">Discuss my bathroom — free</a>
   </section>
 </LuxeLayout>
+<script>
+const category=new URLSearchParams(location.search).get('category');
+if(category){
+ document.querySelectorAll<HTMLElement>('[data-blog-category]').forEach(el=>{if(el.dataset.blogCategory!==category)el.style.display='none';});
+ document.querySelectorAll<HTMLAnchorElement>('.journal-filter a').forEach(a=>a.classList.toggle('active',new URL(a.href).searchParams.get('category')===category));
+}
+</script>
 
 <style>
   .journal-hero,
