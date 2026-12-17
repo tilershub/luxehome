@@ -311,6 +311,41 @@ Astro.response.headers.set(
       </footer>
     )}
 
+    {!bare && !noindex && <a class="lx-quick-contact" data-contact-placement="persistent" href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('Hi BathSpace, I would like to discuss my bathroom project. My property is in: ')}`} target="_blank" rel="noopener noreferrer" aria-label="Start a free WhatsApp conversation with BathSpace"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20.5 11.5a8.5 8.5 0 0 1-12.8 7.3L3 20l1.2-4.6a8.5 8.5 0 1 1 16.3-3.9Z"/><path d="M8 8.5c.5 3.5 2 5 5.5 6l1.5-1.5"/></svg><span>Chat free</span></a>}
+
+    <!-- Funnel diagnostics: distinguish intent from a saved enquiry and a paid visit. -->
+    <script is:inline>
+      (function(){
+        function event(name, params){if(typeof window.gtag==='function')window.gtag('event',name,params);}
+        var path=location.pathname.replace(/\/$/,'')||'/';
+        if(/^\/projects\/[^/]+$/.test(path))event('project_story_view',{project_slug:path.split('/').pop()});
+        if(path==='/pricing-guide'||path==='/blog/what-is-included-in-1-5-million-bathroom-renovation')event('pricing_guide_view',{page_path:path});
+        if(path==='/book-site-inspection')event('site_visit_page_view',{page_path:path});
+        document.addEventListener('click',function(e){
+          var a=e.target&&e.target.closest&&e.target.closest('a[href]');
+          if(!a)return;
+          var url;
+          try{url=new URL(a.href,location.href);}catch{return;}
+          if(url.hostname==='wa.me'||url.hostname==='api.whatsapp.com'){
+            // Legacy campaign component has its own placement event; avoid counting twice.
+            if(!a.dataset.renovationWhatsapp)event('whatsapp_contact_click',{placement:a.dataset.contactPlacement||'page_link',page_path:path});
+            return;
+          }
+          if(url.origin!==location.origin)return;
+          var type=a.dataset.funnel;
+          if(url.pathname==='/book-site-inspection')type='site_visit_interest';
+          else if(/^\/projects\/[^/]+$/.test(url.pathname))type='project_story_click';
+          else if(url.pathname==='/pricing-guide'||url.pathname==='/blog/what-is-included-in-1-5-million-bathroom-renovation'||url.hash==='#investment')type='pricing_interest';
+          if(type)event(type,{page_path:path,destination:url.pathname+url.hash});
+        });
+        var pricing=document.getElementById('investment');
+        if(pricing&&'IntersectionObserver' in window){
+          var observer=new IntersectionObserver(function(entries){if(entries.some(function(x){return x.isIntersecting;})){event('pricing_section_view',{page_path:path});observer.disconnect();}},{threshold:.15});
+          observer.observe(pricing);
+        }
+      })();
+    </script>
+
     <!-- Preserve campaign attribution across internal pages and the enquiry form. -->
     <script is:inline>
       (function(){
@@ -318,12 +353,12 @@ Astro.response.headers.set(
         try {
           var current=new URLSearchParams(location.search);
           var stored=JSON.parse(sessionStorage.getItem('bathspace-campaign') || '{}');
-          if(keys.some(function(k){return current.has(k);})) stored={};
-          keys.forEach(function(k){if(current.has(k)) stored[k]=current.get(k).slice(0,250);});
+          if(current.has('fbclid') || (current.has('utm_source') && current.get('utm_source')!=='website')) stored={};
+          keys.forEach(function(k){if(current.has(k)&&(!(current.get('utm_source')==='website'&&stored.utm_source&&stored.utm_source!=='website'))) stored[k]=current.get(k).slice(0,250);});
           sessionStorage.setItem('bathspace-campaign',JSON.stringify(stored));
           document.querySelectorAll('a[href^="/book-site-inspection"]').forEach(function(a){
             var url=new URL(a.href,location.origin);
-            keys.forEach(function(k){if(stored[k]&&!url.searchParams.has(k))url.searchParams.set(k,stored[k]);});
+            keys.forEach(function(k){if(stored[k])url.searchParams.set(k,stored[k]);});
             a.href=url.pathname+url.search+url.hash;
           });
         }catch(e){/* Attribution must not block navigation. */}
@@ -668,4 +703,8 @@ Astro.response.headers.set(
     html.luxe { scroll-behavior: auto; }
     html.js .lxr { opacity: 1; transform: none; transition: none; }
   }
+
+  .lx-quick-contact { position:fixed; bottom:calc(14px + env(safe-area-inset-bottom,0px)); right:16px; z-index:40; display:inline-flex; align-items:center; gap:7px; min-height:46px; padding:11px 15px; border-radius:28px; background:#334b39; color:white!important; text-decoration:none; font:600 .85rem var(--lx-sans); box-shadow:0 4px 18px #20342633; }
+  .lx-quick-contact:focus-visible { outline:3px solid var(--gold); outline-offset:3px; }
+  @media(max-width:760px) { .luxe-body:has(.lx-quick-contact) { padding-bottom:calc(64px + env(safe-area-inset-bottom,0px)); } }
 </style>
