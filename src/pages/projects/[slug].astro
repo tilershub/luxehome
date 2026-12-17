@@ -12,6 +12,7 @@ const project:ProjectFull|null=await getProjectBySlug(slug!);
 if (!project || !project.published || project.project_status === 'proposed') return new Response(null, { status: 404 });
 const status = project.project_status ?? 'completed';
 const ongoing = status === 'in_progress';
+const construction = project.slug === 'naiwala-five-bathroom-construction';
 
 const video = youtubeEmbed(project.video_url);
 const episode1 = youtubeEmbed(project.episode_1_url);
@@ -53,7 +54,7 @@ const reviewSchema = hasReview && project.rating ? JSON.stringify({
 
 <LuxeLayout
   title={`${project.title} — BathSpace Project Story | LUXEhome`}
-  description={`${ongoing ? 'Ongoing' : 'Completed'} bathroom renovation${project.location ? ` in ${project.location}` : ''}, Sri Lanka${project.estimate_label ? ` · ${project.estimate_label}` : ''}. See the brief, materials, brands, stage-by-stage journey and photos.`}
+  description={`${ongoing ? 'Ongoing' : 'Completed'} ${construction ? 'bathroom construction' : 'bathroom renovation'}${project.location ? ` in ${project.location}` : ''}, Sri Lanka${project.estimate_label ? ` · ${project.estimate_label}` : ''}. See the brief, materials, brands, stage-by-stage journey and photos.`}
   ogImage={project.after_image_url || undefined}
   ogImageAlt={`${project.title} — ${ongoing ? 'renovation progress' : 'completed BathSpace bathroom'}${project.location ? `, ${project.location}` : ''}`}
 >
@@ -65,7 +66,7 @@ const reviewSchema = hasReview && project.rating ? JSON.stringify({
 
   <!-- Hero -->
   <section class="ps-hero">
-    <p class="lx-eyebrow lxr">{ongoing ? 'Ongoing BathSpace renovation' : 'Completed BathSpace project'}</p>
+    <p class="lx-eyebrow lxr">{ongoing ? (construction ? 'Ongoing BathSpace construction' : 'Ongoing BathSpace renovation') : 'Completed BathSpace project'}</p>
     <h1 class="lxr">{project.title}</h1>
     <p class="ps-meta lxr">
       {project.location}
@@ -83,7 +84,7 @@ const reviewSchema = hasReview && project.rating ? JSON.stringify({
       <strong>{ongoing ? 'Project photographs coming soon' : 'Completed-project photographs being added'}</strong>
       <p>
         {ongoing
-          ? 'This renovation is underway. We will add genuine site photographs as the work progresses and final images only after handover.'
+          ? 'This project is underway. We will add genuine site photographs as the work progresses and final images only after handover.'
           : 'This is a documented bathroom project. Its original photographs are being prepared for the public gallery; the recorded project details are available below.'}
       </p>
     </section>
