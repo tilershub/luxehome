@@ -1,9 +1,10 @@
 ---
-export const prerender = false;
+export const prerender = true;
 import LuxeLayout from '../../layouts/LuxeLayout.astro';
-import {getShopFixtureBySlug} from '../../lib/luxe';
+import {getShopFixtureBySlug,getShopFixtures} from '../../lib/luxe';
 import {imageUrl,waLink} from '../../lib/luxe-config';
 
+export async function getStaticPaths(){return (await getShopFixtures()).filter(p=>p.slug).map(p=>({params:{slug:p.slug!}}));}
 const slug=Astro.params.slug || '';
 const record=await getShopFixtureBySlug(slug);
 if(!record) return new Response(null, { status: 404 });
