@@ -3,12 +3,14 @@ export const prerender = true;
 import LuxeLayout from '../layouts/LuxeLayout.astro';
 import RenovationFAQ from '../components/luxe/RenovationFAQ.astro';
 import ProjectCard from '../components/luxe/ProjectCard.astro';
-import { recoveredProjects } from '../lib/recovered-projects';
+import { getProjects } from '../lib/luxe';
 import { RENOVATION_SCOPE_FAQ, PROJECT_INITIATION_FAQ, SCOPE_GUIDE_URL } from '../lib/luxe-pages';
 import { PROJECT_INITIATION, WARRANTY_SCHEDULE, waLink } from '../lib/luxe-config';
 import { renovationServiceSchema, jsonLd } from '../lib/seo';
 
-const featuredProjects = recoveredProjects.filter(p=>p.published && p.project_status==='completed');
+const projects = await getProjects();
+const featuredProjects = projects.filter(p=>p.published && p.project_status==='completed').sort((a,b)=>Number(b.slug==='nawala-complete-bathroom-renovation')-Number(a.slug==='nawala-complete-bathroom-renovation')||Number(Boolean(b.after_image_url))-Number(Boolean(a.after_image_url)));
+const heroProject=featuredProjects.find(p=>p.after_image_url);
 const pillars = [
   ['01','Designed before construction','A measured layout, agreed finishes and coordinated technical drawings. Decisions are made before the first tile is removed.'],
   ['02','Built for everyday use','Water supply, drainage, floor falls, wet-area waterproofing and electrical services are planned as one system.'],
@@ -34,7 +36,7 @@ const brands = [
 const homeFaq = [...RENOVATION_SCOPE_FAQ, ...PROJECT_INITIATION_FAQ.slice(1,3)];
 const consult = waLink('Hi BathSpace, I would like to discuss my bathroom renovation. My property is in: ');
 ---
-<LuxeLayout title="Bathroom Renovation in Sri Lanka | BathSpace by LUXEhome" description="Discover complete bathroom renovation by BathSpace. Explore real projects, technical construction, quality testing and what an average LKR 1.5 million renovation includes." ogImage="/images/designs/pichcha/pichcha-cover-v2.webp" viewContent={{content_name:'BathSpace complete bathroom renovation service',content_category:'Premium bathroom renovation',content_type:'service'}}>
+<LuxeLayout title="Bathroom Renovation in Sri Lanka | BathSpace by LUXEhome" description="Discover complete bathroom renovation by BathSpace. Explore real projects, technical construction, quality testing and what an average LKR 1.5 million renovation includes." ogImage={heroProject?.after_image_url || "/images/designs/pichcha/pichcha-cover-v2.webp"} viewContent={{content_name:'BathSpace complete bathroom renovation service',content_category:'Premium bathroom renovation',content_type:'service'}}>
   <script is:inline type="application/ld+json" set:html={jsonLd(renovationServiceSchema)} slot="head"></script>
   <section class="hero wrap" aria-labelledby="home-title">
     <div class="hero-copy">
@@ -44,12 +46,12 @@ const consult = waLink('Hi BathSpace, I would like to discuss my bathroom renova
       <div class="actions"><a class="primary" href="#home-projects">Explore our projects <span aria-hidden="true">↓</span></a><a class="secondary" href="#our-difference">Discover the BathSpace difference</a></div>
       <div class="trust"><span>Design-led</span><span>Tested workmanship</span><span>Complete renovation</span></div>
     </div>
-    <figure class="hero-art"><img src="/images/bathroom-tour/cover-1024.webp" srcset="/images/bathroom-tour/cover-640.webp 640w, /images/bathroom-tour/cover-1024.webp 1024w, /images/bathroom-tour/cover-1440.webp 1440w" sizes="(max-width:800px) 100vw, 52vw" width="1586" height="992" alt="BathSpace bathroom design concept with warm stone surfaces, vanity and glass shower" fetchpriority="high" decoding="async"/><figcaption>BathSpace design concept · Explore real projects below</figcaption></figure>
+    <figure class="hero-art">{heroProject?.after_image_url ? <><img src={heroProject.after_image_url} width="1200" height="900" alt={heroProject.title+' — completed BathSpace bathroom'} fetchpriority="high" decoding="async"/><figcaption><a href={'/projects/'+heroProject.slug}>{heroProject.title} · Explore the completed project →</a></figcaption></> : <><img src="/images/bathroom-tour/cover-1024.webp" width="1586" height="992" alt="BathSpace bathroom design concept" fetchpriority="high" decoding="async"/><figcaption>BathSpace design concept</figcaption></>}</figure>
   </section>
   <section class="wrap section" id="home-projects">
     <header><div><p class="eyebrow">01 / Our work</p><h2>Real homes.<br/><em>Real transformations.</em></h2></div><p>Explore what was built, how it was built and the original project investment where documented.</p></header>
     {featuredProjects.length>0 && <div class="project-grid">{featuredProjects.map(project=><ProjectCard project={project}/>)}</div>}
-    <p class="note">Our project photo archive is being restored from original records. Design concepts are shown separately from completed work.</p>
+    <p class="note">Original project records and photographs. Actual investment shown where documented.</p>
     <a class="text-link" href="/projects">Explore project stories →</a>
   </section>
   <section id="our-difference" class="tinted section">

@@ -1,0 +1,25 @@
+name: Recover static public media
+on:
+  push:
+    branches: [bathspace/static-archive-recovery-dec17]
+    paths: ['.github/workflows/recover-public-media.yml']
+permissions:
+  contents: write
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/mirror-public-archive.mjs
+      - name: Commit verified static archive
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/data/public-projects.json src/data/public-catalogue.json src/data/public-design-details.json src/data/public-media-manifest.json public/archive/media
+          git commit -m "Mirror original published BathSpace media and static records"
+          git pull --rebase origin bathspace/static-archive-recovery-dec17
+          git push origin HEAD:bathspace/static-archive-recovery-dec17

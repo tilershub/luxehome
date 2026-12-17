@@ -1,5 +1,5 @@
 ---
-export const prerender = false;
+export const prerender = true;
 import LuxeLayout from '../../layouts/LuxeLayout.astro';
 import ProjectCard from '../../components/luxe/ProjectCard.astro';
 import { getProjects } from '../../lib/luxe';
@@ -52,7 +52,6 @@ const photoCover = completed.find((project) => project.after_image_url)?.after_i
       </div>
       <p>Real renovation case studies, with handover details, technical work and original investment where documented. Finished photographs are shown where available; other completed projects are clearly identified.</p>
     </header>
-    {completed.some(p=>p.id.startsWith('recovered-')) && <p class="pj-intro">More completed project photographs and detailed records are being restored from our original archives.</p>}
     {completed.length > 0 ? (
       <div class="pj-grid">
         {completed.map((project) => <ProjectCard project={project} />)}

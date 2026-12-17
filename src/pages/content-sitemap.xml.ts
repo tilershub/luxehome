@@ -1,6 +1,6 @@
 /* Sitemap for public CMS-driven content. Retired design-collection routes
    redirect to real projects and must not be advertised to search engines. */
-export const prerender = false;
+export const prerender = true;
 
 import type { APIRoute } from 'astro';
 import { getPublishedPosts } from '../lib/luxe-blog';
@@ -32,7 +32,6 @@ export const GET: APIRoute = async () => {
     getProjectGalleryImages(),
   ]);
 
-  if(projects.some(p=>p.id.startsWith('recovered-'))) return new Response('Project archive temporarily unavailable', {status:503,headers:{'Retry-After':'3600','Cache-Control':'no-store'}});
 
   // The regular Astro sitemap already owns fixed routes. This sitemap lists
   // only genuinely published project case studies, published articles and shop pages.
