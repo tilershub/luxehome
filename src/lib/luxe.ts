@@ -1,30 +1,9 @@
-import { recoveredProjects } from './recovered-projects';
+/* Public catalogue: version-controlled static snapshots, no Supabase client. */
+import projectArchive from '../data/public-projects.json';
+import catalogue from '../data/public-catalogue.json';
+import designDetails from '../data/public-design-details.json';
 import { publicProjectStory } from './project-presentation.mjs';
 import { resolveShopPricing } from './shop-pricing.mjs';
-/* ============================================================
-   LUXEhome catalogue — typed Supabase data layer
-   Build-time fetches; every helper degrades to empty data when
-   env vars are missing (local builds) or a query fails.
-   ============================================================ */
-
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { LUXE_SUPABASE_KEY, LUXE_SUPABASE_URL } from './luxe-supabase';
-
-// Read from exactly the project the CMS writes to. The Cloudflare Pages
-// environment still carries PUBLIC_SUPABASE_* values from an older
-// deployment, so those are deliberately not consulted here — otherwise
-// content published in the CMS would never reach the public pages.
-const SB_URL = LUXE_SUPABASE_URL;
-const SB_KEY = LUXE_SUPABASE_KEY;
-
-let _client: SupabaseClient | null = null;
-function sb(): SupabaseClient | null {
-  if (!SB_URL || !SB_KEY) return null;
-  if (!_client) _client = createClient(SB_URL, SB_KEY);
-  return _client;
-}
-
-/* ── Types ─────────────────────────────────────────────────── */
 
 export type Collection =
   | 'standard'
@@ -162,120 +141,33 @@ export interface LuxeProduct {
   meta_title: string | null; meta_description: string | null;
 }
 
-/* ── Queries ───────────────────────────────────────────────── */
 
-export async function getSpaces(): Promise<Space[]> {
-  const c = sb();
-  if (!c) return [];
-  const { data } = await c.from('lx_spaces')
-    .select('id,slug,name,sinhala_name,sort_order')
-    .order('sort_order');
-  return data ?? [];
+const projects = projectArchive.projects as unknown as ProjectFull[];
+const designs = catalogue.designs as unknown as Design[];
+const allVariants = catalogue.variants as unknown as (ShopVariant & {sort_order:number})[];
+const shop = catalogue.shop as unknown as ShopFixture[];
+const byDesign = <T extends {design_id:string}>(rows:T[],id:string)=>rows.filter(r=>r.design_id===id);
+
+export async function getSpaces(): Promise<Space[]> { return catalogue.spaces as Space[]; }
+export async function getDesigns(opts: {spaceSlug?:string;featured?:boolean}={}):Promise<Design[]>{
+ return designs.filter(d=>(!opts.featured||d.featured)&&(!opts.spaceSlug||d.space?.slug===opts.spaceSlug));
 }
-
-export async function getDesigns(opts: { spaceSlug?: string; featured?: boolean } = {}): Promise<Design[]> {
-  const c = sb();
-  if (!c) return [];
-  let q = c.from('lx_designs')
-    .select('*, space:lx_spaces(id,slug,name,sinhala_name,sort_order)')
-    .order('sort_order');
-  if (opts.featured) q = q.eq('featured', true);
-  const { data } = await q;
-  let rows = (data ?? []) as Design[];
-  if (opts.spaceSlug) rows = rows.filter((d) => d.space?.slug === opts.spaceSlug);
-  return rows;
+export async function getDesignBySlug(slug:string):Promise<DesignFull|null>{
+ const d=designs.find(x=>x.slug===slug);if(!d)return null;
+ return {...d,drawings:byDesign(designDetails.drawings,d.id),fixtures:byDesign(designDetails.fixtures,d.id),price_tiers:byDesign(designDetails.price_tiers,d.id),materials:byDesign(designDetails.materials,d.id),faq:byDesign(designDetails.faq,d.id)} as unknown as DesignFull;
 }
-
-export async function getDesignBySlug(slug: string): Promise<DesignFull | null> {
-  const c = sb();
-  if (!c) return null;
-  const { data: design } = await c.from('lx_designs')
-    .select('*, space:lx_spaces(id,slug,name,sinhala_name,sort_order)')
-    .eq('slug', slug)
-    .maybeSingle();
-  if (!design) return null;
-
-  const [drawings, fixtures, priceTiers, materials, faq] = await Promise.all([
-    c.from('lx_design_drawings').select('*').eq('design_id', design.id).order('sort_order'),
-    // Select all fields so deployments remain compatible while the additive
-    // warranty column migration is being rolled out.
-    c.from('lx_design_fixtures').select('*').eq('design_id', design.id).order('sort_order'),
-    c.from('lx_design_price_tiers').select('label,sqm,new_price_lkr,renovation_price_lkr,sort_order').eq('design_id', design.id).order('sort_order'),
-    c.from('lx_design_materials').select('*').eq('design_id', design.id).order('sort_order'),
-    c.from('lx_design_faq').select('question,answer,sort_order').eq('design_id', design.id).order('sort_order'),
-  ]);
-
-  return {
-    ...(design as Design),
-    drawings: drawings.data ?? [],
-    fixtures: fixtures.data ?? [],
-    price_tiers: priceTiers.data ?? [],
-    materials: materials.data ?? [],
-    faq: faq.data ?? [],
-  };
+export async function getProjects(opts:{featured?:boolean;designId?:string}={}):Promise<LuxeProject[]>{
+ return projects.filter(p=>p.published&&p.project_status!=='proposed'&&(!opts.featured||p.featured)&&(!opts.designId||p.design_id===opts.designId));
 }
-
-export async function getProjects(opts: { featured?: boolean; designId?: string } = {}): Promise<LuxeProject[]> {
-  const fallback = () => recoveredProjects.filter(p=>(!opts.featured||p.featured)&&(!opts.designId||p.design_id===opts.designId));
-  const c = sb();
-  if (!c) return fallback();
-  let q = c.from('lx_projects')
-    .select('*, design:lx_designs(slug,name,collection)')
-    .order('created_at', { ascending: false });
-  if (opts.featured) q = q.eq('featured', true);
-  if (opts.designId) q = q.eq('design_id', opts.designId);
-  const { data, error } = await q;
-  if(error){console.error('Project archive temporarily unavailable:',error.message);return fallback();}
-  return (data ?? []) as LuxeProject[];
+export async function getProjectGalleryImages():Promise<Map<string,string[]>>{
+ return new Map(projects.map(p=>[p.id,p.gallery.map(g=>g.image_url).filter(Boolean)]));
 }
-
-/** Gallery image URLs per project id, for the image sitemap. */
-export async function getProjectGalleryImages(): Promise<Map<string, string[]>> {
-  const c = sb();
-  const out = new Map<string, string[]>();
-  if (!c) return out;
-  const { data } = await c.from('lx_project_gallery').select('project_id,image_url,sort_order').order('sort_order');
-  for (const row of (data ?? []) as Array<{ project_id: string; image_url: string | null }>) {
-    if (!row.image_url) continue;
-    out.set(row.project_id, [...(out.get(row.project_id) ?? []), row.image_url]);
-  }
-  return out;
-}
-
 export class ProjectArchiveUnavailable extends Error {}
-export async function getProjectBySlug(slug: string): Promise<ProjectFull | null> {
-  const fallback = () => {const recovered=recoveredProjects.find(p=>p.slug===slug);if(recovered)return recovered;throw new ProjectArchiveUnavailable('Original project archive temporarily unavailable');};
-  const c = sb();
-  if (!c) return fallback();
-  const { data: project, error: projectError } = await c.from('lx_projects')
-    .select('*, design:lx_designs(slug,name,collection)')
-    .eq('slug', slug)
-    .maybeSingle();
-  if(projectError)return fallback();
-  if (!project || !project.published || project.project_status === 'proposed') return null;
-
-  const [gallery, journey, crew, specifications] = await Promise.all([
-    c.from('lx_project_gallery').select('image_url,sort_order').eq('project_id', project.id).order('sort_order'),
-    // Select all fields so deployments remain compatible while the additive
-    // diary-photo column migration is being rolled out.
-    c.from('lx_project_journey').select('*').eq('project_id', project.id).order('sort_order'),
-    c.from('lx_project_crew').select('name,role,photo_url,tilershub_verified,sort_order').eq('project_id', project.id).order('sort_order'),
-    c.from('lx_project_specifications')
-      .select('id,section,category,item_name,brand,model_code,specification,sort_order,image_url,catalog_item_id,catalog_item:lx_fixture_library(image_url,slug,for_sale,sale_price_lkr,sale_unit,sale_availability)')
-      .eq('project_id', project.id).order('sort_order'),
-  ]);
-
-  return {
-    ...(project as LuxeProject),
-    story: publicProjectStory(project.story),
-    duration_label: project.duration_label === "Complete bathroom renovation" ? null : project.duration_label,
-    specifications: (specifications.data ?? []) as ProjectSpecification[],
-    gallery: gallery.data ?? [],
-    journey: journey.data ?? [],
-    crew: crew.data ?? [],
-  };
+export async function getProjectBySlug(slug:string):Promise<ProjectFull|null>{
+ const p=projects.find(p=>p.slug===slug&&p.published&&p.project_status!=='proposed');
+ if(!p)return null;
+ return {...p,story:publicProjectStory(p.story),duration_label:p.duration_label==='Complete bathroom renovation'?null:p.duration_label};
 }
-
 export interface ShopFixture {
   id: string;
   slug: string | null;
@@ -305,31 +197,6 @@ export interface ShopFixture {
   sale_notes: string | null;
 }
 
-/** One catalogue for bathroom specifications and retail products.
-    Public shop results require a real photo, fixed positive price and editor opt-in. */
-export async function getShopFixtures(): Promise<ShopFixture[]> {
-  const c = sb();
-  if (!c) return [];
-  const { data, error } = await c.from('lx_fixture_library')
-    .select('id,slug,sku,section,category,item_name,brand,model_code,specification,description,image_url,gallery_urls,width_mm,height_mm,depth_mm,tile_length_mm,tile_width_mm,coverage_sqm_per_box,pieces_per_box,product_type,delivery_class,warranty_terms,sale_price_lkr,sale_unit,sale_availability,sale_notes')
-    .eq('active', true)
-    .eq('for_sale', true)
-    .gt('sale_price_lkr', 0)
-    .not('image_url', 'is', null)
-    .order('category')
-    .order('item_name');
-  if (error) {
-    console.error('Unable to retrieve BathSpace sellable fixtures:', error.message);
-    return [];
-  }
-  const products = (data ?? []).filter(item => Boolean(item.image_url));
-  if (!products.length) return [];
-  const {data: variants, error: variantError} = await c.from('lx_shop_variants')
-    .select('product_id,price_lkr,stock_quantity,availability,active').in('product_id', products.map(p => p.id)).eq('active', true);
-  if (variantError) { console.error('Unable to confirm variant pricing:', variantError.message); return []; }
-  return products.map(product => resolveShopPricing(product, (variants ?? []).filter(v => v.product_id === product.id))) as ShopFixture[];
-}
-
 export interface ShopVariant {
   id: string;
   product_id: string;
@@ -349,86 +216,24 @@ export interface ShopProjectProof {
   after_image_url: string | null;
 }
 
-/** Look up one public product directly and connect its catalogue reference back to
- *  genuine published, completed renovation stories. Never show unpublished or
- *  in-progress construction as a completed product case study.
- */
-export async function getShopFixtureBySlug(slug: string): Promise<{
-  product: ShopFixture;
-  variants: ShopVariant[];
-  usedInProjects: ShopProjectProof[];
-} | null> {
-  const c = sb();
-  if (!c) return null;
-  const { data: product, error: productError } = await c.from('lx_fixture_library')
-    .select('id,slug,sku,section,category,item_name,brand,model_code,specification,description,image_url,gallery_urls,width_mm,height_mm,depth_mm,tile_length_mm,tile_width_mm,coverage_sqm_per_box,pieces_per_box,product_type,delivery_class,warranty_terms,sale_price_lkr,sale_unit,sale_availability,sale_notes')
-    .eq('slug', slug)
-    .eq('active', true)
-    .eq('for_sale', true)
-    .gt('sale_price_lkr', 0)
-    .not('image_url', 'is', null)
-    .maybeSingle();
-  if (productError || !product) return null;
 
-  const [variantResult, projectRefsResult] = await Promise.all([
-    c.from('lx_shop_variants')
-      .select('id,product_id,label,sku,size_label,finish_label,price_lkr,stock_quantity,availability,active')
-      .eq('product_id', product.id).eq('active', true).order('sort_order'),
-    c.from('lx_project_specifications')
-      .select('project_id').eq('catalog_item_id', product.id),
-  ]);
-  if (variantResult.error) {
-    console.error('Could not load shop product variants:', variantResult.error.message);
-    return null;
-  }
-  if (projectRefsResult.error) {
-    console.error('Could not load linked bathroom projects:', projectRefsResult.error.message);
-  }
-
-  const ids = [...new Set((projectRefsResult.data ?? []).map((x) => x.project_id))];
-  let usedInProjects: ShopProjectProof[] = [];
-  if (ids.length > 0) {
-    const {data, error} = await c.from('lx_projects')
-      .select('slug,title,location,after_image_url')
-      .in('id', ids).eq('published', true).eq('project_status', 'completed')
-      .not('after_image_url', 'is', null)
-      .limit(6);
-    if (error) console.error('Could not load published project cross-links:', error.message);
-    else usedInProjects = (data ?? []) as ShopProjectProof[];
-  }
-  return {
-    product: resolveShopPricing(product, variantResult.data ?? []) as ShopFixture,
-    variants: (variantResult.data ?? []) as ShopVariant[],
-    usedInProjects,
-  };
+export async function getShopFixtures():Promise<ShopFixture[]>{
+ return shop.map(p=>resolveShopPricing(p,allVariants.filter(v=>v.product_id===p.id&&v.active))) as ShopFixture[];
 }
-
-export async function getTeam(opts: { permanentOnly?: boolean } = {}): Promise<TeamMember[]> {
-  const c = sb();
-  if (!c) return [];
-  let q = c.from('lx_team_members')
-    .select('name,role,bio,photo_url,permanent,tilershub_verified,sort_order')
-    .eq('published',true)
-    .order('sort_order');
-  if (opts.permanentOnly) q = q.eq('permanent', true);
-  const { data } = await q;
-  return data ?? [];
+export async function getShopFixtureBySlug(slug:string):Promise<{product:ShopFixture;variants:ShopVariant[];usedInProjects:ShopProjectProof[]}|null>{
+ const product=shop.find(p=>p.slug===slug);if(!product)return null;
+ const variants=allVariants.filter(v=>v.product_id===product.id&&v.active);
+ const usedInProjects=projects.filter(p=>p.published&&p.project_status==='completed'&&p.after_image_url&&p.specifications.some(s=>s.catalog_item_id===product.id)).slice(0,6).map(({slug,title,location,after_image_url})=>({slug,title,location,after_image_url}));
+ return {product:resolveShopPricing(product,variants) as ShopFixture,variants,usedInProjects};
 }
-
-export async function getProducts(opts: { featured?: boolean } = {}): Promise<LuxeProduct[]> {
-  const c = sb();
-  if (!c) return [];
-  let q = c.from('lx_products').select('*').order('sort_order');
-  if (opts.featured) q = q.eq('featured', true);
-  const { data } = await q;
-  return (data ?? []) as LuxeProduct[];
+export async function getTeam(opts:{permanentOnly?:boolean}={}):Promise<TeamMember[]>{
+ return (catalogue.team as TeamMember[]).filter(m=>!opts.permanentOnly||m.permanent);
 }
-
-export async function getProductBySlug(slug: string): Promise<LuxeProduct | null> {
-  const c = sb();
-  if (!c) return null;
-  const { data } = await c.from('lx_products').select('*').eq('slug', slug).maybeSingle();
-  return data as LuxeProduct | null;
+export async function getProducts(opts:{featured?:boolean}={}):Promise<LuxeProduct[]>{
+ return (catalogue.products as unknown as LuxeProduct[]).filter(p=>!opts.featured||p.featured);
+}
+export async function getProductBySlug(slug:string):Promise<LuxeProduct|null>{
+ return (await getProducts()).find(p=>p.slug===slug)??null;
 }
 
 /** True when the URL is a YouTube Short, i.e. shot vertically. The embed
