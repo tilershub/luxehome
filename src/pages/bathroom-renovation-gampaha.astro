@@ -5,12 +5,13 @@ import { RENOVATION_SCOPE_FAQ } from '../lib/luxe-pages';
 import LuxeLayout from '../layouts/LuxeLayout.astro';
 import RenovationLead from '../components/luxe/RenovationLead.astro';
 import { getProjects } from '../lib/luxe';
-import { PROJECT_INITIATION } from '../lib/luxe-config';
+import { PROJECT_INITIATION, waLink } from '../lib/luxe-config';
 
 const proof = (await getProjects()).find(project =>
   project.published && project.slug === 'nawala-complete-bathroom-renovation'
   && (project.project_status ?? 'completed') === 'completed'
 );
+const whatsapp=waLink("Hi BathSpace, I would like to discuss a bathroom project in Gampaha. My property is in: ");
 const amount = PROJECT_INITIATION.amount.toLocaleString('en-LK');
 ---
 <LuxeLayout
@@ -20,6 +21,7 @@ const amount = PROJECT_INITIATION.amount.toLocaleString('en-LK');
   viewContent={{content_name:'Gampaha bathroom renovation',content_category:'Premium bathroom renovation',content_type:'service'}}
 >
   <RenovationLead project={proof} gampaha />
+  <section class="steps" aria-labelledby="confidence-heading"><h2 id="confidence-heading">A bathroom renovation without the guesswork.</h2><ol><li><h3>Concerned about leaks?</h3><p>We pressure-test plumbing and flood-test waterproofing before tiling. <a href="/projects/nawala-complete-bathroom-renovation">See recorded project checks.</a></p></li><li><h3>Worried about unexpected costs?</h3><p>Agree the layout, scope, materials and written quotation first. Changes require approval. <a href="/pricing-guide">Understand the investment.</a></p></li><li><h3>How long will it take?</h3><p>A typical complete renovation takes around six weeks. Your agreed programme depends on site conditions, scope and procurement.</p></li></ol><p><a href="/projects/gampaha-returning-client-two-bathrooms">Read our completed Gampaha returning-client story →</a></p><p><a href="/projects/naiwala-five-bathroom-construction">Follow five new bathrooms under construction in Naiwala →</a></p><p><a href={whatsapp} data-contact-placement="gampaha_confidence" target="_blank" rel="noopener noreferrer">Discuss your bathroom for free on WhatsApp →</a></p></section>
   <section class="steps" aria-labelledby="steps-heading">
     <h2 id="steps-heading">From first message to renovation</h2>
     <ol>
