@@ -28,7 +28,7 @@ const ssrRoutes = [
 const projectArchive=JSON.parse(readFileSync('src/data/public-projects.json','utf8'));
 const catalogue=JSON.parse(readFileSync('src/data/public-catalogue.json','utf8'));
 const media=JSON.parse(readFileSync('src/data/public-media-manifest.json','utf8'));
-const expected=['nawala-complete-bathroom-renovation','avissawella-bathroom-renovation','kotte-bathroom-renovation','matugama-bathroom-renovation','kegalle-bathroom-renovation','aluthgama-bathroom-renovation','gampaha-returning-client-two-bathrooms','union-place-apartment-two-bathrooms'];
+const expected=['nawala-complete-bathroom-renovation','avissawella-bathroom-renovation','kotte-bathroom-renovation','matugama-bathroom-renovation','kegalle-bathroom-renovation','aluthgama-bathroom-renovation','gampaha-returning-client-two-bathrooms','union-place-apartment-two-bathrooms','naiwala-five-bathroom-construction'];
 for(const slug of expected)if(!projectArchive.projects.some(p=>p.slug===slug&&p.published))throw Error('Missing recovered project '+slug);
 staticRoutes.push(...projectArchive.projects.map(p=>'/projects/'+p.slug),...catalogue.posts.map(p=>'/blog/'+p.slug),...catalogue.shop.filter(p=>p.slug).map(p=>'/shop/'+p.slug),...['bathroom-renovation-guide-sri-lanka','bathroom-renovation-cost-sri-lanka','bathroom-renovation-process','bathroom-waterproofing','bathroom-plumbing','bathroom-design-sri-lanka','what-is-included-in-1-5-million-bathroom-renovation'].map(s=>'/blog/'+s));
 for(const url of media.assets)if(!existsSync('dist'+url))throw Error('Missing static recovered media '+url);
