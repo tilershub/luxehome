@@ -21,6 +21,7 @@ const episode2 = youtubeEmbed(project.episode_2_url);
 const heroImages = [...new Set([project.after_image_url,...project.gallery.map((photo)=>photo.image_url)].filter((url): url is string=>Boolean(url)))];
 const projectVideoCover = project.after_image_url || project.before_image_url;
 
+const freeConversation=waLink('Hi BathSpace, I saw your '+project.title+' project and would like to discuss my bathroom. My property is in: ');
 const inspectionHref = `/book-site-inspection?source_project=${encodeURIComponent(project.slug)}`;
 
 const crumbSchema = jsonLd(breadcrumbSchema([{ name: 'Home', path: '/' }, { name: 'Projects', path: '/projects' }, { name: project.title, path: `/projects/${project.slug}` }]));
@@ -157,7 +158,7 @@ const reviewSchema = hasReview && project.rating ? JSON.stringify({
     </section>
   )}
 
-  <section class="ps-section"><a class="lx-btn-wa" href={inspectionHref}>Discuss a project like this</a></section>
+  <section class="ps-section"><a class="lx-btn-wa" href={freeConversation} data-contact-placement="project_story" target="_blank" rel="noopener noreferrer">Discuss a project like this for free</a></section>
 
   <!-- Story -->
   {(episode1 || episode2) && projectVideoCover && (

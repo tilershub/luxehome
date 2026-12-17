@@ -3,8 +3,9 @@ export const prerender = true;
 import RenovationFAQ from '../components/luxe/RenovationFAQ.astro';
 import { RENOVATION_SCOPE_FAQ, OVERSEAS_RENOVATION_FAQ } from '../lib/luxe-pages';
 import LuxeLayout from '../layouts/LuxeLayout.astro';
-import { PROJECT_INITIATION } from '../lib/luxe-config';
+import { PROJECT_INITIATION, waLink } from '../lib/luxe-config';
 
+const whatsapp=waLink('Hi BathSpace, I live overseas and would like to discuss a bathroom renovation in Sri Lanka. My property is in: ');
 const steps = [
   { number: '01', title: 'Start with a conversation', copy: 'Tell us where your property is located, what you want to change and your expected investment. The initial phone or WhatsApp conversation is free.' },
   { number: '02', title: 'Arrange site access', copy: 'Agree on an appointment and arrange access through a trusted local representative where needed. The LKR 10,000 site visit includes measurements, a layout plan and a quotation.' },
@@ -24,7 +25,7 @@ const steps = [
         <h1 id="remote-title">Renovate your bathroom in Sri Lanka. <em>Even when you live abroad.</em></h1>
         <p class="remote-lead">Your home deserves a carefully planned renovation, without you having to coordinate separate plumbers, tilers, suppliers and installers from another country. BathSpace manages complete bathroom transformations with one accountable project team.</p>
         <div class="remote-actions">
-          <a class="remote-primary" href="/book-site-inspection?utm_source=website&utm_medium=internal&utm_campaign=overseas_homeowners">Discuss your bathroom</a>
+          <a class="remote-primary" href={whatsapp} data-contact-placement="overseas_page" target="_blank" rel="noopener noreferrer">Start a free WhatsApp conversation</a>
           <a class="remote-secondary" href="/projects">View real renovation projects</a>
         </div>
         <p class="remote-price">Average project price: LKR 1.5M per bathroom · First conversation: free</p>
@@ -71,8 +72,8 @@ const steps = [
         <p>Our average complete bathroom renovation price is <strong>LKR 1.5M per bathroom</strong>. Your final quotation depends on the size, existing conditions, technical changes and chosen finishes. Larger bathrooms and custom features can cost more.</p>
         <p>Start with a free phone or WhatsApp conversation. {PROJECT_INITIATION.copy}</p>
         <p>{PROJECT_INITIATION.design} {PROJECT_INITIATION.multipleBathrooms}</p>
-        <div class="remote-actions"><a class="remote-primary" href="/book-site-inspection?utm_source=website&utm_medium=internal&utm_campaign=overseas_homeowners">Request a free first conversation</a></div>
-        <p class="remote-fine">Construction is subject to agreed scope, property access, service location and team availability. Remote updates and local representation arrangements are agreed with the homeowner before the project starts.</p>
+        <div class="remote-actions"><a class="remote-primary" href={whatsapp} data-contact-placement="overseas_page" target="_blank" rel="noopener noreferrer">Start a free WhatsApp conversation</a></div>
+        <p class="remote-fine"><a href="/book-site-inspection">Ready for measurements? Request a site visit →</a></p><p class="remote-fine">Construction is subject to agreed scope, property access, service location and team availability. Remote updates and local representation arrangements are agreed with the homeowner before the project starts.</p>
       </div>
     </section>
   </div>
