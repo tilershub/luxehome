@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 // Prerendered routes must exist as files in dist/.
 const staticRoutes = [
-  '/', '/about', '/thank-you', '/cart',
+  '/', '/projects', '/blog', '/shop', '/team', '/bathroom-designs', '/how-we-build', '/bathroom-renovation-gampaha', '/overseas-bathroom-renovation', '/contact', '/book-site-inspection', '/pricing-guide', '/faq', '/how-it-works', '/bathroom-renovation', '/materials-brands', '/warranty-aftercare', '/terms', '/warranty-terms', '/payment-cancellation', '/about', '/thank-you', '/cart',
   '/admin', '/admin/cms', '/admin/cms/projects',
   '/admin/operations', '/admin/operations/tasks',
   '/admin/cms/blog', '/admin/cms/pages', '/admin/cms/products', '/admin/cms/categories',
@@ -18,13 +18,25 @@ const staticRoutes = [
 // appear in dist/ — they are served by the worker, so verify it was built and
 // that each page module made it into the bundle.
 const ssrRoutes = [
-  '/designs', '/designs/[slug]', '/projects', '/projects/[slug]',
-  '/bathroom-designs', '/kitchen-designs', '/staircase-designs', '/floor-designs',
-  '/shop', '/shop/[slug]', '/blog', '/blog/[slug]', '/[page]',
-  '/team', '/contact', '/book-site-inspection', '/bathroom-renovation-gampaha', '/start', '/design-recommendation', '/whole-home-planner', '/how-we-build',
-  '/content-sitemap.xml', '/api/meta-capi',
+  '/designs', '/designs/[slug]',
+  '/kitchen-designs', '/staircase-designs', '/floor-designs',
+
+  '/start', '/design-recommendation', '/whole-home-planner',
+  '/api/meta-capi',
 ];
 
+const projectArchive=JSON.parse(readFileSync('src/data/public-projects.json','utf8'));
+const catalogue=JSON.parse(readFileSync('src/data/public-catalogue.json','utf8'));
+const media=JSON.parse(readFileSync('src/data/public-media-manifest.json','utf8'));
+const expected=['nawala-complete-bathroom-renovation','avissawella-bathroom-renovation','kotte-bathroom-renovation','matugama-bathroom-renovation','kegalle-bathroom-renovation','aluthgama-bathroom-renovation','gampaha-returning-client-two-bathrooms','union-place-apartment-two-bathrooms'];
+for(const slug of expected)if(!projectArchive.projects.some(p=>p.slug===slug&&p.published))throw Error('Missing recovered project '+slug);
+staticRoutes.push(...projectArchive.projects.map(p=>'/projects/'+p.slug),...catalogue.posts.map(p=>'/blog/'+p.slug),...catalogue.shop.filter(p=>p.slug).map(p=>'/shop/'+p.slug),...['bathroom-renovation-guide-sri-lanka','bathroom-renovation-cost-sri-lanka','bathroom-renovation-process','bathroom-waterproofing','bathroom-plumbing','bathroom-design-sri-lanka','what-is-included-in-1-5-million-bathroom-renovation'].map(s=>'/blog/'+s));
+for(const url of media.assets)if(!existsSync('dist'+url))throw Error('Missing static recovered media '+url);
+if(!existsSync('dist/content-sitemap.xml'))throw Error('Static content sitemap missing');
+for(const p of projectArchive.projects) {
+ const file=join('dist','projects',p.slug,'index.html');
+ if(existsSync(file)&&readFileSync(file,'utf8').includes('ctxugrhuanygycjgijcf.supabase.co/storage/'))throw Error('External storage reference remains on '+p.slug);
+}
 const missing = staticRoutes.filter((route) =>
   !existsSync(join('dist', route.slice(1), 'index.html'))
 );
