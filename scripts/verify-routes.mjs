@@ -76,3 +76,13 @@ if (existsSync(join('dist', 'services'))) {
 }
 
 console.log(`Verified ${staticRoutes.length} prerendered routes and ${ssrRoutes.length} server-rendered routes.`);
+
+const homepage=readFileSync('dist/index.html','utf8');
+for(const marker of ['Without the renovation headaches','LKR 1.5 million','id="investment"','Nawala bathroom before renovation','Same Nawala bathroom after renovation','Returning homeowner','How long will it take?','Pay against agreed milestones','lx-quick-contact','pricing_section_view','whatsapp_contact_click','site_visit_interest']){
+ if(!homepage.includes(marker))throw Error('Homepage funnel content missing: '+marker);
+}
+for(const route of ['bathroom-renovation-gampaha','overseas-bathroom-renovation','projects/nawala-complete-bathroom-renovation','book-site-inspection']){
+ const html=readFileSync(join('dist',route,'index.html'),'utf8');
+ if(!html.includes('wa.me/')||!html.includes('lx-quick-contact'))throw Error('Contact route unavailable: '+route);
+}
+console.log('Verified homepage confidence funnel, pricing, project proof and persistent contact.');
