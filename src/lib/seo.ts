@@ -28,7 +28,7 @@ export const businessSchema = {
   priceRange: 'Average project price: LKR 1,500,000 per bathroom',
   currenciesAccepted: 'LKR',
   address: { '@type': 'PostalAddress', addressCountry: 'LK' },
-  areaServed: { '@type': 'Country', name: 'Sri Lanka' },
+  areaServed: [ { '@type': 'Country', name: 'Sri Lanka' }, { '@type': 'City', name: 'Colombo' }, { '@type': 'City', name: 'Gampaha' } ],
   knowsAbout: [
     'Bathroom renovation',
     'Bathroom waterproofing',
@@ -62,18 +62,21 @@ export const renovationServiceSchema = {
   name: 'Complete bathroom renovation in Sri Lanka',
   serviceType: 'Bathroom renovation',
   provider: { '@id': ORG_ID },
-  areaServed: { '@type': 'Country', name: 'Sri Lanka' },
+  areaServed: [ { '@type': 'Country', name: 'Sri Lanka' }, { '@type': 'City', name: 'Colombo' }, { '@type': 'City', name: 'Gampaha' } ],
   description:
     'Complete bathroom renovation, starting with a site visit, layout plan and quotation. 3D design is included after project confirmation, followed by construction, testing and documented handover. Average project price LKR 1.5 million; final pricing is individually quoted.',
-  offers: [
-    {
-      '@type': 'Offer',
-      name: PROJECT_INITIATION.title,
-      price: PROJECT_INITIATION.amount,
-      priceCurrency: 'LKR',
-      description: PROJECT_INITIATION.copy,
-    },
-  ],
+};
+
+export const siteVisitServiceSchema = {
+  '@type': 'Service',
+  '@id': `${SITE_URL}/#bathroom-site-visit`,
+  name: 'Bathroom site visit, layout and quotation',
+  serviceType: 'Bathroom site assessment',
+  provider: { '@id': ORG_ID },
+  areaServed: { '@type': 'Country', name: 'Sri Lanka' },
+  url: `${SITE_URL}/book-site-inspection`,
+  description: PROJECT_INITIATION.copy,
+  offers: { '@type': 'Offer', name: PROJECT_INITIATION.title, price: PROJECT_INITIATION.amount, priceCurrency: 'LKR', url: `${SITE_URL}/book-site-inspection` },
 };
 
 export function faqSchema(items: Array<{ q: string; a: string }>) {
