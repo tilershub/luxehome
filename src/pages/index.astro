@@ -15,6 +15,9 @@ const featuredProjects=preferred.map(slug=>completedProjects.find(p=>p.slug===sl
 const currentProject=projects.find(p=>p.published&&p.project_status==='in_progress'&&p.slug==='naiwala-five-bathroom-construction');
 const heroProject=featuredProjects.find(p=>p.slug==='nawala-complete-bathroom-renovation');
 const otherFeatured=featuredProjects.filter(p=>p.slug!==heroProject?.slug);
+const heroSrc=heroProject?.after_image_url || '/images/bathroom-tour/cover-1024.webp';
+let heroOrigin: string | undefined;
+try { const u=new URL(heroSrc,Astro.site); if(u.protocol==='https:' && u.origin!==Astro.site?.origin) heroOrigin=u.origin; } catch { /* Keep the image itself as the fallback. */ }
 const colomboProof=projects.find(p=>p.published && p.slug.includes('union-place'));
 const steps = [
   ['01','Understand the existing bathroom','Discuss your needs, assess the space, measure and prepare the layout and quotation.'],
@@ -44,6 +47,8 @@ const consult = waLink('Hi BathSpace, I would like to discuss my bathroom renova
 ---
 <LuxeLayout title="Bathroom Renovation in Sri Lanka | BathSpace by LUXEhome" description="Discover complete bathroom renovation by BathSpace. Explore real projects, technical construction, quality testing and what an average LKR 1.5 million renovation includes." ogImage={heroProject?.after_image_url || "/images/designs/pichcha/pichcha-cover-v2.webp"} viewContent={{content_name:'BathSpace complete bathroom renovation service',content_category:'Premium bathroom renovation',content_type:'service'}}>
   <script is:inline type="application/ld+json" set:html={jsonLd(renovationServiceSchema, siteVisitServiceSchema)} slot="head"></script>
+  {heroOrigin && <link rel="preconnect" href={heroOrigin} slot="head" />}
+  <link rel="preload" as="image" href={heroSrc} fetchpriority="high" slot="head" />
   <section class="hero wrap" aria-labelledby="home-title">
     <div class="hero-copy">
       <p class="eyebrow">BathSpace by LUXEhome · Sri Lanka</p>
