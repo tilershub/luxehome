@@ -219,7 +219,10 @@ Astro.response.headers.set(
           document.head.appendChild(s);
         }
         var idle = window.requestIdleCallback || function (cb) { return setTimeout(cb, 1500); };
-        window.addEventListener('load', function () { idle(loadGa); });
+        ['pointerdown', 'keydown'].forEach(function (type) {
+          document.addEventListener(type, loadGa, { once: true, passive: true });
+        });
+        window.addEventListener('load', function () { idle(loadGa, { timeout: 2000 }); }, { once: true });
       })();
     </script>
     <!-- Metricool website analytics -->
