@@ -78,6 +78,11 @@
   if (form) {
     const params = new URLSearchParams(window.location.search);
     const sourceProject = params.get('source_project') || '';
+    form.addEventListener('focusin', function trackFormStart(e) {
+      if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) || e.target.name === 'website') return;
+      form.removeEventListener('focusin', trackFormStart);
+      (window as any).gtag?.('event', 'site_visit_form_start', { form_id: 'inspection-request-form' });
+    });
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
@@ -224,6 +229,10 @@
           (window as any).gtag('event', 'consultation_application_submit', {
             event_category: 'Lead',
             event_label: 'Bathroom Project Consultation',
+          });
+          (window as any).gtag('event', 'generate_lead', {
+            lead_type: 'site_visit_enquiry',
+            form_id: 'inspection-request-form',
           });
         }
       } catch (error) {
