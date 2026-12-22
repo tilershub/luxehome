@@ -24,7 +24,7 @@ export default defineConfig({
       customPages: [...INFO_PAGE_SLUGS, 'bathroom-renovation-gampaha'].map((slug) => `https://luxehome.lk/${slug}`),
       // Exclude utility pages and routes that only 301 elsewhere: a redirect in
       // the sitemap wastes crawl budget and Search Console flags it.
-      filter: (page) => !page.includes('/admin') && ![
+      filter: (page) => !page.includes('/admin') && !/^\/(?:blog|projects|shop)\/[^/]+\/?$/.test(new URL(page).pathname) && ![
         '/cart', '/thank-you', '/start', '/designs', '/whole-home-planner', '/design-recommendation',
         '/kitchen-designs', '/floor-designs', '/staircase-designs', '/404',
       ].some((path) => page.replace(/\/$/, '').endsWith(path)),
