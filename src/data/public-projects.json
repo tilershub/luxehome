@@ -195,7 +195,7 @@
       "completed_label": null,
       "story": "The first Gampaha bathroom renovation started in March 2026 and was completed successfully. The homeowner then returned to BathSpace by LUXEhome for a second bathroom, which started in September 2026 and has now also been completed.\n\nThe first bathroom cost approximately LKR 1.5 million. The recorded estimate for the second bathroom was approximately LKR 1.65 million.\n\nBoth bathrooms are part of one returning-client project story, completed in two separate phases.",
       "before_image_url": null,
-      "after_image_url": null,
+      "after_image_url": "/archive/media/bcb412953f14635c7421ed7d11c8ad822a6bfd879fde60fd475f03011916fd9f.webp",
       "video_url": null,
       "rating": null,
       "review_text": null,
@@ -213,7 +213,20 @@
       "project_status": "completed",
       "before_image_urls": [],
       "design": null,
-      "gallery": [],
+      "gallery": [
+        {
+          "image_url": "/archive/media/bcb412953f14635c7421ed7d11c8ad822a6bfd879fde60fd475f03011916fd9f.webp",
+          "sort_order": 1
+        },
+        {
+          "image_url": "/archive/media/23df0ea5b2b5b1431b6653c5509ce5a31581ae01f95d0939b584585705c57088.webp",
+          "sort_order": 2
+        },
+        {
+          "image_url": "/archive/media/772078c1669543f53e9cc213b3bf293f8366e8fb2b9934c9eef6f7936f477632.webp",
+          "sort_order": 3
+        }
+      ],
       "journey": [
         {
           "id": "79a0127a-a619-4f67-98e2-cfc758066d42",
@@ -374,6 +387,18 @@
         {
           "image_url": "/archive/media/53b07f1d583bcebb8b79f7c677451523aa3abb9a92271b7b6e127afba7d160ac.webp",
           "sort_order": 2
+        },
+        {
+          "image_url": "/archive/media/0dfaf6996837723519439bb84bb53d39a7be7fcff3b5d31c059fc4b55b1231a4.webp",
+          "sort_order": 3
+        },
+        {
+          "image_url": "/archive/media/0bba859971663c667e0f128a87d96269296f2ce7116dccfc67902f4ea9e85bb8.webp",
+          "sort_order": 4
+        },
+        {
+          "image_url": "/archive/media/e7f7e58ac7e6b8371274855a1cf5c20842e121caeb912dfade46564504704721.webp",
+          "sort_order": 5
         }
       ],
       "journey": [],
