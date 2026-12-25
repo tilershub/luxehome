@@ -157,25 +157,33 @@ export async function getDesignBySlug(slug:string):Promise<DesignFull|null>{
  const d=designs.find(x=>x.slug===slug);if(!d)return null;
  return {...d,drawings:byDesign(designDetails.drawings,d.id),fixtures:byDesign(designDetails.fixtures,d.id),price_tiers:byDesign(designDetails.price_tiers,d.id),materials:byDesign(designDetails.materials,d.id),faq:byDesign(designDetails.faq,d.id)} as unknown as DesignFull;
 }
-// Overlay only explicitly public portfolio fields; retain archived media and other projects.
+// CMS is authoritative for published projects. Keep the one legacy-only
+// Naiwala archive until it is migrated; do not resurrect unpublished CMS rows.
 async function currentProjects(): Promise<ProjectFull[]> {
+ const legacy = projects.filter(p=>p.slug==='naiwala-five-bathroom-construction');
  try {
   const db = createServerSupabase();
-  const {data,error} = await db.from('lx_projects').select('slug,story,client_requirements,area_label,after_image_url,published,project_status,lx_project_gallery(image_url,sort_order)').in('slug',projects.map(p=>p.slug));
-  if(error || !data) return projects;
-  const rows = new Map(data.map(p=>[p.slug,p]));
-  return projects.map(p=>{
-   const row=rows.get(p.slug);
-   if(!row) return p;
-   return {...p,story:row.story ?? p.story,client_requirements:row.client_requirements ?? p.client_requirements,area_label:row.area_label ?? p.area_label,after_image_url:row.after_image_url || p.after_image_url,gallery:row.lx_project_gallery?.length ? [...row.lx_project_gallery].sort((a,b)=>a.sort_order-b.sort_order) : p.gallery};
+  const {data,error} = await db.from('lx_projects').select('id,slug,title,location,project_ref,area_label,design_id,duration_label,completed_label,story,client_requirements,estimate_label,before_image_url,after_image_url,video_url,episode_1_url,episode_2_url,rating,review_text,review_by,project_status,published,featured,created_at,lx_project_gallery(image_url,sort_order),lx_project_specifications(id,section,category,item_name,brand,model_code,specification,image_url,catalog_item_id,sort_order),lx_project_journey(stage,date_label,note,issue,fix,sort_order,image_urls)').eq('published',true);
+  if(error || !data) throw new ProjectArchiveUnavailable('Public portfolio unavailable');
+  const sorted = <T extends {sort_order:number}>(rows:T[])=>[...rows].sort((a,b)=>a.sort_order-b.sort_order);
+  const live = data.filter(p=>p.project_status!=='proposed').map(row=>{
+   const old=projects.find(p=>p.slug===row.slug);
+   const {lx_project_gallery:gallery,lx_project_specifications:specifications,lx_project_journey:journey,...fields}=row;
+   return {...fields,after_image_url:fields.after_image_url || old?.after_image_url || null,
+    before_image_url:fields.before_image_url || old?.before_image_url || null,
+    gallery:sorted(gallery ?? []),specifications:sorted(specifications ?? []),journey:sorted(journey ?? []),crew:old?.crew ?? [],design:old?.design ?? null} as ProjectFull;
   });
- } catch { return projects; }
+  return [...live,...legacy.filter(p=>!live.some(q=>q.slug===p.slug))];
+ } catch (error) {
+  console.error('Public portfolio read failed',error);
+  return legacy;
+ }
 }
 export async function getProjects(opts:{featured?:boolean;designId?:string}={}):Promise<LuxeProject[]>{
  return (await currentProjects()).filter(p=>p.published&&p.project_status!=='proposed'&&(!opts.featured||p.featured)&&(!opts.designId||p.design_id===opts.designId));
 }
 export async function getProjectGalleryImages():Promise<Map<string,string[]>>{
- return new Map(projects.map(p=>[p.id,p.gallery.map(g=>g.image_url).filter(Boolean)]));
+ return new Map((await currentProjects()).map(p=>[p.id,p.gallery.map(g=>g.image_url).filter(Boolean)]));
 }
 export class ProjectArchiveUnavailable extends Error {}
 export async function getProjectBySlug(slug:string):Promise<ProjectFull|null>{
