@@ -1,5 +1,6 @@
 ---
-export const prerender = true;
+export const prerender = false;
+Astro.response.headers.set('Cache-Control', 'no-store');
 import LuxeLayout from '../../layouts/LuxeLayout.astro';
 import ProjectCard from '../../components/luxe/ProjectCard.astro';
 import { getProjects } from '../../lib/luxe';
