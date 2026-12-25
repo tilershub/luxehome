@@ -1,4 +1,5 @@
 /* Public catalogue: version-controlled static snapshots, no Supabase client. */
+import { createServerSupabase } from './supabase';
 import projectArchive from '../data/public-projects.json';
 import catalogue from '../data/public-catalogue.json';
 import designDetails from '../data/public-design-details.json';
@@ -156,15 +157,29 @@ export async function getDesignBySlug(slug:string):Promise<DesignFull|null>{
  const d=designs.find(x=>x.slug===slug);if(!d)return null;
  return {...d,drawings:byDesign(designDetails.drawings,d.id),fixtures:byDesign(designDetails.fixtures,d.id),price_tiers:byDesign(designDetails.price_tiers,d.id),materials:byDesign(designDetails.materials,d.id),faq:byDesign(designDetails.faq,d.id)} as unknown as DesignFull;
 }
+// Overlay only explicitly public portfolio fields; retain archived media and other projects.
+async function currentProjects(): Promise<ProjectFull[]> {
+ try {
+  const db = createServerSupabase();
+  const {data,error} = await db.from('lx_projects').select('slug,story,client_requirements,area_label,after_image_url,published,project_status,lx_project_gallery(image_url,sort_order)').in('slug',projects.map(p=>p.slug));
+  if(error || !data) return projects;
+  const rows = new Map(data.map(p=>[p.slug,p]));
+  return projects.map(p=>{
+   const row=rows.get(p.slug);
+   if(!row) return p;
+   return {...p,story:row.story ?? p.story,client_requirements:row.client_requirements ?? p.client_requirements,area_label:row.area_label ?? p.area_label,after_image_url:row.after_image_url || p.after_image_url,gallery:row.lx_project_gallery?.length ? [...row.lx_project_gallery].sort((a,b)=>a.sort_order-b.sort_order) : p.gallery};
+  });
+ } catch { return projects; }
+}
 export async function getProjects(opts:{featured?:boolean;designId?:string}={}):Promise<LuxeProject[]>{
- return projects.filter(p=>p.published&&p.project_status!=='proposed'&&(!opts.featured||p.featured)&&(!opts.designId||p.design_id===opts.designId));
+ return (await currentProjects()).filter(p=>p.published&&p.project_status!=='proposed'&&(!opts.featured||p.featured)&&(!opts.designId||p.design_id===opts.designId));
 }
 export async function getProjectGalleryImages():Promise<Map<string,string[]>>{
  return new Map(projects.map(p=>[p.id,p.gallery.map(g=>g.image_url).filter(Boolean)]));
 }
 export class ProjectArchiveUnavailable extends Error {}
 export async function getProjectBySlug(slug:string):Promise<ProjectFull|null>{
- const p=projects.find(p=>p.slug===slug&&p.published&&p.project_status!=='proposed');
+ const p=(await currentProjects()).find(p=>p.slug===slug&&p.published&&p.project_status!=='proposed');
  if(!p)return null;
  return {...p,story:publicProjectStory(p.story),duration_label:p.duration_label==='Complete bathroom renovation'?null:p.duration_label};
 }
