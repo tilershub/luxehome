@@ -36,17 +36,134 @@ const VIDEO_NOTE = { design: 'Design concept, not the finished bathroom.', finis
 const videosOf = (kind: ProjectVideo['kind']) => project.videos.filter((v) => v.kind === kind).map((v) => {
   const cover = v.cover_ref ? project.gallery.find((p) => p.source_ref === v.cover_ref) : undefined;
   return {
-    id: v.id, title: v.title, portrait: v.is_short, embedUrl: `https://www.youtube-nocookie.com/embed/${v.youtube_id}`,
+    id: v.id, title: v.title, room: v.bathroom_label ?? '', portrait: v.is_short, embedUrl: `https://www.youtube-nocookie.com/embed/${v.youtube_id}`,
     coverImage: cover ? cover.variants?.medium ?? cover.image_url : v.thumbnail_url,
     eyebrow: [VIDEO_LABEL[v.kind], v.bathroom_label].filter(Boolean).join(' · '), description: VIDEO_NOTE[v.kind],
   };
 });
 const designVideos = videosOf('design'), finishedVideos = videosOf('finished'), progressVideos = videosOf('progress'), reviewVideos = videosOf('review');
-const mainVideos = [...designVideos, ...finishedVideos];
+// Keep each bathroom's design beside its own finished video.
+const mainVideos = [...designVideos, ...finishedVideos].sort((a, b) => a.room.localeCompare(b.room, undefined, { numeric: true }));
 
 const plan = layoutPlan(project.layout);
-const { early, shown, late } = splitTimeline(project.journey, ongoing);
-const tests = project.tests.filter((t) => t.status !== 'not_applicable');
+const allTests = project.tests.filter((t) => t.status !== 'not_applicable');
+// Bathroom numbers are independent of the building floor. A numbered label may
+// carry an optional floor or room description without changing its group.
+const explicitRoomNumber = (label: string | null | undefined) => {
+  const match = label?.trim().match(/^bathroom\s*(?:no\.?\s*|#\s*)?0*(\d+)\b/i);
+  const n = match ? Number(match[1]) : 0;
+  return Number.isSafeInteger(n) && n > 0 ? n : 0;
+};
+const roomKey = (label: string | null | undefined) => {
+  const n = explicitRoomNumber(label);
+  return n ? 'bathroom-number-' + n : label?.trim().toLowerCase().replace(/\s+/g, ' ') || '';
+};
+const roomDescription = (label: string) => {
+  if (explicitRoomNumber(label)) return label.replace(/^bathroom\s*(?:no\.?\s*|#\s*)?0*\d+\b\s*[-–—:·]?\s*/i, '').trim();
+  return label.replace(/^((?:ground|first|second|third|fourth|fifth|basement|\d+(?:st|nd|rd|th)) floor) bathroom$/i, '$1');
+};
+const roomLabels = new Map<string, string>();
+for (const entry of [...project.gallery, ...project.journey, ...allTests]) {
+  const key = roomKey(entry.bathroom_label);
+  if (key && (!roomLabels.has(key) || (!roomDescription(roomLabels.get(key)!) && roomDescription(entry.bathroom_label!)))) roomLabels.set(key, entry.bathroom_label!.trim());
+}
+const grouped = roomLabels.size > 0;
+const stageNames = ['Before renovation', 'Layout plans', '3D design', 'Demolition', 'Civil works', 'Plumbing', 'Pressure testing', 'Electrical wiring', 'Waterproofing', 'Flood testing', 'Screeding', 'Tiling', 'Ceiling works', 'Fixture installation', 'Other construction progress', 'Completed bathroom'];
+const stageOf = (kind: string, stage: string | null, description = '') => {
+  const value = (stage || '').toLowerCase();
+  if (kind === 'before' || kind === 'existing') return stageNames[0];
+  if (kind === 'layout') return /3d|3-d|render|visuali[sz]ation|design concept/i.test(value + ' ' + description) ? stageNames[2] : stageNames[1];
+  if (kind === 'finished') return stageNames[15];
+  if (/flood|ponding|water retention/.test(value)) return stageNames[9];
+  if (/pressure/.test(value)) return stageNames[6];
+  if (/waterproof/.test(value)) return stageNames[8];
+  if (/demoli|strip.out|removal/.test(value)) return stageNames[3];
+  if (/civil|plaster|masonry|excavat/.test(value)) return stageNames[4];
+  if (/plumb|pipe|drainage/.test(value)) return stageNames[5];
+  if (/electric|wiring|ventilat/.test(value)) return stageNames[7];
+  if (/screed/.test(value)) return stageNames[10];
+  if (/tiling|tile install/.test(value)) return stageNames[11];
+  if (/ceiling/.test(value)) return stageNames[12];
+  if (/fixture|bathware|fitting|vanity|shower glass|finishing/.test(value)) return stageNames[13];
+  if (/3d|render|visuali[sz]ation/.test(value)) return stageNames[2];
+  if (/layout|floor plan/.test(value)) return stageNames[1];
+  return stageNames[14];
+};
+type RoomPhoto = Photo & { kind: string };
+const roomPhotos = new Map<string, RoomPhoto[]>();
+const assignedUrls = new Set<string>();
+const addRoomPhoto = (key: string, p: RoomPhoto) => {
+  if (assignedUrls.has(p.image_url)) return;
+  assignedUrls.add(p.image_url);
+  const rows = roomPhotos.get(key) ?? [];
+  rows.push(p); roomPhotos.set(key, rows);
+};
+if (grouped) {
+  // Explicit bathroom labels take precedence over old project-level cover fields.
+  for (const p of [...project.gallery].sort((a,b) => Number(Boolean(roomKey(b.bathroom_label))) - Number(Boolean(roomKey(a.bathroom_label))) || a.sort_order - b.sort_order)) addRoomPhoto(roomKey(p.bathroom_label), p);
+  for (const j of project.journey) for (const url of j.image_urls ?? []) addRoomPhoto(roomKey(j.bathroom_label), { ...photo(url), kind: 'progress', stage: j.stage, bathroom_label: j.bathroom_label });
+  for (const url of unique([project.before_image_url, ...(project.before_image_urls ?? [])])) addRoomPhoto('', { ...photo(url), kind: 'before' });
+  if (project.after_image_url) addRoomPhoto('', { ...photo(project.after_image_url), kind: ongoing ? 'progress' : 'finished' });
+  if (project.layout?.image_url) addRoomPhoto('', { ...photo(project.layout.image_url), kind: 'layout' });
+}
+const floorRank = (label: string) => {
+  const floors = ['basement','ground','first','second','third','fourth','fifth','sixth','seventh','eighth','ninth','tenth'];
+  const i = floors.findIndex(f => new RegExp('\\b' + f + '\\s+floor\\b','i').test(label));
+  return i < 0 ? 100 : i;
+};
+const roomEntries = [...roomLabels.entries()].sort((a,b) => {
+  const an = explicitRoomNumber(a[1]), bn = explicitRoomNumber(b[1]);
+  return (an && bn ? an-bn : an ? -1 : bn ? 1 : floorRank(a[1])-floorRank(b[1])) || a[1].localeCompare(b[1],undefined,{numeric:true});
+});
+const usedRoomNumbers = new Set(roomEntries.map(([,label])=>explicitRoomNumber(label)).filter(Boolean));
+let nextRoomNumber = 1;
+const numberedRooms = roomEntries.map(([key,label]) => {
+  let number = explicitRoomNumber(label);
+  if (!number) { while (usedRoomNumbers.has(nextRoomNumber)) nextRoomNumber++; number = nextRoomNumber++; usedRoomNumbers.add(number); }
+  return {key,label,number,description:roomDescription(label)};
+}).sort((a,b)=>a.number-b.number);
+const roomGroups = [...numberedRooms, ...(roomPhotos.get('')?.length ? [{key:'',label:'Project-wide photographs',number:0,description:''}] : [])].map(room => {
+  const journey = room.key ? project.journey.filter(j=>roomKey(j.bathroom_label)===room.key) : [];
+  const stages = stageNames.map(name => ({
+    name, photos: (roomPhotos.get(room.key) ?? []).filter(p => stageOf(p.kind, p.stage, p.caption ?? '') === name)
+      .sort((a,b) => (a.taken_on || '9999').localeCompare(b.taken_on || '9999')),
+    entries: journey.filter(j => stageOf('progress',j.stage) === name)
+      .sort((a,b) => (a.entry_date || '9999').localeCompare(b.entry_date || '9999') || a.sort_order-b.sort_order)
+  })).filter(s => s.photos.length || s.entries.length);
+  const tests = room.key ? allTests.filter(t=>roomKey(t.bathroom_label)===room.key) : [];
+  const categories = [
+    {name:'Before renovation', names:[stageNames[0]]},
+    {name:'Layout plans', names:[stageNames[1]]},
+    {name:'3D design', names:[stageNames[2]]},
+    {name:'Construction progress', names:[stageNames[3],stageNames[4],stageNames[5],stageNames[7],stageNames[8],stageNames[10],stageNames[11],stageNames[12],stageNames[13],stageNames[14]]},
+    {name:'Quality tests', names:[stageNames[6],stageNames[9]]},
+    {name:'Completed bathroom', names:[stageNames[15]]}
+  ].map(category => {
+    const groups = category.names.map(name=>stages.find(s=>s.name===name)).filter((stage): stage is (typeof stages)[number] => Boolean(stage));
+    return {...category, groups, count:groups.reduce((sum,stage)=>sum+stage.photos.length,0)};
+  }).filter(category => category.groups.length || (category.name==='Quality tests' && tests.length));
+  return {...room, title:room.number ? 'Bathroom ' + String(room.number).padStart(2,'0') : room.label, stages, journey, tests, categories};
+}).filter(g => g.categories.length);
+const photoBatches = (photos: RoomPhoto[], limit=8) => Array.from({length:Math.ceil(photos.length/limit)},(_,i)=>photos.slice(i*limit,(i+1)*limit));
+// A diary update and its photos belong to the same bathroom and stage.
+// Prefer explicit public image links; otherwise match only an unambiguous date
+// within this stage. Never infer a date or a completed test from a photo.
+const progressStories = (stage: (typeof roomGroups)[number]['stages'][number]) => {
+  const updates = stage.entries.map(entry => ({entry, date:entry.entry_date || '', photos:[] as RoomPhoto[]}));
+  const loose = new Map<string,RoomPhoto[]>();
+  for (const p of stage.photos) {
+    const linked = updates.find(u=>(u.entry.image_urls ?? []).includes(p.image_url));
+    const sameDay = p.taken_on ? updates.filter(u=>u.date === p.taken_on) : [];
+    const match = linked || (sameDay.length === 1 ? sameDay[0] : undefined);
+    if (match) match.photos.push(p);
+    else { const key = p.taken_on || ''; const list=loose.get(key) ?? []; list.push(p); loose.set(key,list); }
+  }
+  return [...updates, ...[...loose.entries()].map(([date,photos])=>({entry:null,date,photos}))]
+    .sort((a,b)=>(a.date || '9999').localeCompare(b.date || '9999'));
+};
+const sharedJourney = grouped ? project.journey.filter(j => !roomKey(j.bathroom_label)) : project.journey;
+const { early, shown, late } = splitTimeline(sharedJourney, ongoing);
+const tests = grouped ? allTests.filter(t => !roomKey(t.bathroom_label)) : allTests;
 const facts = [
   [ongoing ? 'Current stage' : 'Completed', project.completed_label],
   ['Bathroom size', project.dimensions_label], ['Floor area', project.area_label],
@@ -54,8 +171,8 @@ const facts = [
 ].filter(([, value]) => value);
 const sections = [
   [mainVideos.length, 'videos', 'Videos'],
-  [compare, 'before-after', 'Before & after'], [project.story || project.client_requirements, 'story', 'Story'], [project.layout, 'layout', 'Layout'],
-  [project.journey.length, 'timeline', 'Timeline'], [tests.length, 'tests', 'Tests'], [project.specifications.length, 'materials', 'Materials'],
+  [grouped && roomGroups.length, 'bathroom-journeys', 'Bathrooms'], [!grouped && compare, 'before-after', 'Before & after'], [project.story || project.client_requirements, 'story', 'Story'], [project.layout, 'layout', 'Layout'],
+  [sharedJourney.length, 'timeline', 'Timeline'], [tests.length, 'tests', 'Tests'], [project.specifications.length, 'materials', 'Materials'],
   [project.warranty_items.length, 'warranty', 'Warranty'],
 ].filter(([show]) => show) as [unknown, string, string][];
 
@@ -105,7 +222,48 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
     <p class="ps-meta">{[project.location, project.project_ref].filter(Boolean).join(' · ')}</p>
   </section>
 
-  {heroPhotos.length > 0 ? (
+  {grouped ? (
+    <section class="ps-section ps-room-gallery" id="bathroom-journeys" aria-labelledby="ps-room-title">
+      <p class="lx-eyebrow">Explore each bathroom separately</p>
+      <h2 id="ps-room-title">Bathroom journeys</h2>
+      <p class="ps-lead">Choose a bathroom to see its original condition, design, construction stages, technical tests and finished photographs. Only available records are shown.</p>
+      {roomGroups.map((group, index) => (
+        <details class="ps-room-group" name="ps-bathroom" open={index === 0}>
+          <summary><span class="ps-room-label"><strong>{group.title}</strong>{group.description && <span>{group.description}</span>}</span><small>{group.stages.reduce((n,s) => n+s.photos.length,0)} images</small></summary>
+          <div class="ps-room-content">
+            {group.categories.map((category, ci) => (
+              <details class="ps-room-stage" open={category.name === 'Completed bathroom' || (ci === 0 && !group.categories.some(c => c.name === 'Completed bathroom'))}>
+                <summary><span>{category.name}</span>{category.count > 0 && <small>{category.count} {category.count === 1 ? 'image' : 'images'}</small>}</summary>
+                {category.groups.map(stage => (
+                  <div class="ps-room-substage">
+                    {category.name !== stage.name && <h3>{stage.name} <small>· {stage.photos.length} {stage.photos.length === 1 ? 'image' : 'images'}</small></h3>}
+                    <div data-zoom-scope>
+                      {progressStories(stage).map((record, ri) => (
+                        <article class="ps-progress-story" data-entry={record.entry?.id}>
+                          {(record.date || record.entry?.date_label) && <time class="ps-progress-date" datetime={record.date || undefined}>{record.entry?.date_label || plainDate(record.date)}</time>}
+                          {record.entry && <div class="ps-progress-copy">
+                            <h4>{record.entry.stage}</h4>
+                            {record.entry.note && <p>{record.entry.note}</p>}
+                            {record.entry.issue && <p><strong>Found:</strong> {record.entry.issue}</p>}
+                            {record.entry.fix && <p><strong>Solution:</strong> {record.entry.fix}</p>}
+                          </div>}
+                          {photoBatches(record.photos).map((batch, bi) => {
+                            const gallery = <div class="ps-photos">{batch.map(p => <a href={p.image_url} data-zoom data-caption={caption(p) || stage.name}><img src={p.variants?.medium ?? p.image_url} srcset={srcset(p)} sizes="(max-width: 600px) 50vw, 280px" width={p.width ?? 480} height={p.height ?? 360} alt={p.caption || group.title + ' — ' + stage.name} loading="lazy" decoding="async" />{p.caption && <span>{p.caption}</span>}{p.taken_on && p.taken_on !== record.date && <time datetime={p.taken_on}>{plainDate(p.taken_on)}</time>}</a>)}</div>;
+                            return bi === 0 ? gallery : <details class="ps-room-batch"><summary>More photographs · {bi * 8 + 1}–{bi * 8 + batch.length} of {record.photos.length}</summary>{gallery}</details>;
+                          })}
+                        </article>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+                {category.name === 'Quality tests' && group.tests.length > 0 && <div class="ps-tests">{group.tests.map(t => <article data-entry={t.id}><header><h3>{TEST_NAMES[t.test_type] ?? t.test_type.replaceAll('_',' ')}</h3><span class={`ps-status ps-status--${t.status}`}>{TEST_STATUS[t.status]}</span></header>{t.summary && <p>{t.summary}</p>}<dl>{[['Started',plainDate(t.started_on)],['Completed',plainDate(t.completed_on)],['Method',t.method],['Measured',t.measured_label],['Duration',t.duration_label],['Accepted when',t.acceptance_criteria]].filter(([,v])=>v).map(([k,v])=><div><dt>{k}</dt><dd>{v}</dd></div>)}</dl></article>)}</div>}
+              </details>
+            ))}
+          </div>
+        </details>
+      ))}
+    </section>
+  ) : heroPhotos.length > 0 ? (
     <section class="ps-gallery" aria-label={ongoing ? 'Site photographs' : 'Finished bathroom photographs'}>
       <div class="ps-stage">
         <div class="ps-track" id="ps-track" tabindex="0" role="group" aria-label="Photographs. Swipe, or use the left and right arrow keys.">
@@ -139,11 +297,11 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
   {mainVideos.length > 0 && (
     <section class="ps-section" id="videos">
       <h2>{designVideos.length && finishedVideos.length ? 'From 3D design to finished bathroom' : finishedVideos.length ? 'Watch the finished bathroom' : 'Watch the 3D design'}</h2>
-      <div class="ps-video-cards">{mainVideos.map((v) => <VideoCard {...v} />)}</div>
+      <div class="ps-video-cards">{mainVideos.map(({ room, ...v }) => <VideoCard {...v} />)}</div>
     </section>
   )}
 
-  {compare && (
+  {!grouped && compare && (
     <section class="ps-section" id="before-after">
       <h2>Before and after</h2>
       <div class="ps-compare" style="--pos:50%">
@@ -156,7 +314,7 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
       <p class="ps-small">Drag to compare. The photographs may have been taken from different positions.</p>
     </section>
   )}
-  {beforeExtra.length > 0 && (
+  {!grouped && beforeExtra.length > 0 && (
     <section class="ps-section">
       <h2>{compare ? 'More of the original bathroom' : 'Before the work'}</h2>
       <div class="ps-photos">{beforeExtra.map((url) => <a href={url} data-zoom data-caption={caption(photo(url))}><img src={photo(url).variants?.medium ?? url} alt={photo(url).caption || `${project.title} before the work`} width="480" height="360" loading="lazy" decoding="async" />{photo(url).caption && <span>{photo(url).caption}</span>}</a>)}</div>
@@ -186,7 +344,7 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
     </section>
   )}
 
-  {(project.layout || layoutPhotos.length > 0) && (
+  {(project.layout || (!grouped && layoutPhotos.length > 0)) && (
     <section class="ps-section" id="layout">
       <h2>Explore the layout</h2>
       {project.layout && <div class:list={['ps-layout', { 'ps-layout--plain': !plan }]}>
@@ -203,11 +361,11 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
         )}
         {(project.layout.zones ?? []).length > 0 && <div class="ps-zones">{project.layout.zones!.map((z, i) => <details name="ps-zone" data-zone={i} open={i === 0}><summary>{z.name}</summary>{z.note && <p>{z.note}</p>}</details>)}</div>}
       </div>}
-      {layoutPhotos.length > 0 && <div class="ps-photos">{layoutPhotos.map((url) => <a href={url} data-zoom data-caption={caption(photo(url))}><img src={photo(url).variants?.medium ?? url} alt={photo(url).caption || `${project.title} layout drawing`} width="480" height="360" loading="lazy" decoding="async" />{photo(url).caption && <span>{photo(url).caption}</span>}</a>)}</div>}
+      {!grouped && layoutPhotos.length > 0 && <div class="ps-photos">{layoutPhotos.map((url) => <a href={url} data-zoom data-caption={caption(photo(url))}><img src={photo(url).variants?.medium ?? url} alt={photo(url).caption || `${project.title} layout drawing`} width="480" height="360" loading="lazy" decoding="async" />{photo(url).caption && <span>{photo(url).caption}</span>}</a>)}</div>}
     </section>
   )}
 
-  {project.journey.length > 0 && (
+  {sharedJourney.length > 0 && (
     <section class="ps-section" id="timeline">
       <h2>{ongoing ? 'Progress so far' : 'The journey'}</h2>
       {[{ rows: early, name: `Show ${early.length} earlier entries` }, { rows: shown, name: '' }, { rows: late, name: `Show ${late.length} later entries` }].map(({ rows, name }) => rows.length > 0 && (() => {
@@ -217,14 +375,14 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
             <h3>{j.stage}{j.bathroom_label && <small> · {j.bathroom_label}</small>}</h3>
             {j.note && <p>{j.note}</p>}
             {(j.issue || j.fix) && <div class="ps-callout"><div class="ps-callout-title">What we found and how we handled it</div>{j.issue && <p><strong>Found:</strong> {j.issue}</p>}{j.fix && <p><strong>Solution:</strong> {j.fix}</p>}</div>}
-            {(j.image_urls ?? []).length > 0 && <div class="ps-photos ps-photos--small">{j.image_urls!.map((url, i) => { const p = photo(url); return <a href={url} data-zoom data-caption={caption(p) || j.stage}><img src={p.variants?.small ?? url} alt={p.caption || `${j.stage}, photo ${i + 1}`} width="240" height="180" loading="lazy" decoding="async" /></a>; })}</div>}
+            {!grouped && (j.image_urls ?? []).length > 0 && <div class="ps-photos ps-photos--small">{j.image_urls!.map((url, i) => { const p = photo(url); return <a href={url} data-zoom data-caption={caption(p) || j.stage}><img src={p.variants?.small ?? url} alt={p.caption || `${j.stage}, photo ${i + 1}`} width="240" height="180" loading="lazy" decoding="async" /></a>; })}</div>}
           </li>
         ); })}</ol>;
         return name ? <details class="ps-more"><summary>{name}</summary>{list}</details> : list;
       })())}
     </section>
   )}
-  {sitePhotos.length > 0 && (
+  {!grouped && sitePhotos.length > 0 && (
     <section class="ps-section">
       <h2>Construction photographs</h2>
       <div class="ps-photos">{sitePhotos.map((url) => { const p = photo(url); return <a href={url} data-zoom data-caption={caption(p)}><img src={p.variants?.medium ?? url} alt={p.caption || `${project.title}, ${p.stage ?? 'construction'}`} width="480" height="360" loading="lazy" decoding="async" />{(p.caption || p.stage) && <span>{p.caption || p.stage}</span>}</a>; })}</div>
@@ -234,7 +392,7 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
   {progressVideos.length > 0 && (
     <section class="ps-section">
       <h2>Construction videos</h2>
-      <div class="ps-video-cards">{progressVideos.map((v) => <VideoCard {...v} />)}</div>
+      <div class="ps-video-cards">{progressVideos.map(({ room, ...v }) => <VideoCard {...v} />)}</div>
     </section>
   )}
 
@@ -369,7 +527,7 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
   {reviewVideos.length > 0 && (
     <section class="ps-section">
       <h2>{hasReview || project.review_screenshot_url ? 'Client review video' : 'What our client said'}</h2>
-      <div class="ps-video-cards">{reviewVideos.map((v) => <VideoCard {...v} />)}</div>
+      <div class="ps-video-cards">{reviewVideos.map(({ room, ...v }) => <VideoCard {...v} />)}</div>
     </section>
   )}
 
@@ -421,8 +579,8 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
     zone.addEventListener('toggle', mark); shape.addEventListener('click', function () { zone.open = true; }); mark();
   });
   // Full-screen viewer. Without JavaScript the links open the photo itself.
-  var viewer = document.getElementById('ps-viewer'), links = [...document.querySelectorAll('[data-zoom]')];
-  if (!viewer || !viewer.showModal || !links.length) return;
+  var viewer = document.getElementById('ps-viewer'), allLinks = [...document.querySelectorAll('[data-zoom]')], links = allLinks;
+  if (!viewer || !viewer.showModal || !allLinks.length) return;
   var img = viewer.querySelector('img'), text = viewer.querySelector('figcaption'), back = viewer.querySelector('[data-back]'), fwd = viewer.querySelector('[data-forward]'), at = 0, x0 = null;
   var show = function (i) {
     at = (i + links.length) % links.length; var link = links[at];
@@ -430,11 +588,11 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
     text.textContent = [link.dataset.caption, (at + 1) + ' of ' + links.length].filter(Boolean).join(' · ');
   };
   back.hidden = fwd.hidden = links.length < 2;
-  links.forEach(function (link, i) { link.addEventListener('click', function (e) { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); show(i); viewer.showModal(); document.documentElement.style.overflow = 'hidden'; }); });
+  allLinks.forEach(function (link) { link.addEventListener('click', function (e) { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); var scope = link.closest('[data-zoom-scope]'); links = scope ? [...scope.querySelectorAll('[data-zoom]')] : allLinks.filter(function (a) { return !a.closest('[data-zoom-scope]'); }); back.hidden = fwd.hidden = links.length < 2; show(links.indexOf(link)); viewer.showModal(); document.documentElement.style.overflow = 'hidden'; }); });
   back.addEventListener('click', function () { show(at - 1); }); fwd.addEventListener('click', function () { show(at + 1); });
   viewer.querySelector('[data-close]').addEventListener('click', function () { viewer.close(); });
   viewer.addEventListener('click', function (e) { if (e.target === viewer) viewer.close(); });
-  viewer.addEventListener('close', function () { document.documentElement.style.overflow = ''; img.removeAttribute('src'); links[at].focus({ preventScroll: true }); });
+  viewer.addEventListener('close', function () { document.documentElement.style.overflow = ''; img.removeAttribute('src'); var target = links[at]; for (var parent = target.parentElement; parent; parent = parent.parentElement) { if (parent.tagName === 'DETAILS') parent.open = true; } target.focus({ preventScroll: true }); });
   viewer.addEventListener('keydown', function (e) { if (links.length > 1 && e.key === 'ArrowRight') show(at + 1); if (links.length > 1 && e.key === 'ArrowLeft') show(at - 1); });
   viewer.addEventListener('touchstart', function (e) { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
   viewer.addEventListener('touchend', function (e) { if (x0 === null || links.length < 2) return; var d = e.changedTouches[0].clientX - x0; if (Math.abs(d) > 45) show(at + (d < 0 ? 1 : -1)); x0 = null; }, { passive: true });
@@ -461,6 +619,37 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
   .ps-section { max-width: 900px; margin: 0 auto; padding: 2.2rem clamp(1.2rem, 5vw, 4rem); }
   .ps-section h2 { font-size: clamp(1.7rem, 4vw, 2.3rem); margin-bottom: 1rem; }
 
+  .ps-room-gallery { max-width: 1050px; }
+  .ps-room-group { border: 1px solid var(--cream-deep); border-radius: 12px; margin: 0 0 1rem; background: #fff; overflow: hidden; }
+  .ps-room-group > summary, .ps-room-stage > summary { display: flex; justify-content: space-between; align-items: center; gap: .6rem; cursor: pointer; list-style: none; padding: 1rem; font-weight: 600; }
+  .ps-room-group > summary { font-family: var(--lx-serif); font-size: clamp(1.2rem, 3vw, 1.65rem); background: var(--sage-mist); }
+  .ps-room-group > summary::-webkit-details-marker, .ps-room-stage > summary::-webkit-details-marker { display: none; }
+  .ps-room-group > summary::after, .ps-room-stage > summary::after { content: '+'; color: var(--sage-deep); font-size: 1.3rem; }
+  .ps-room-group[open] > summary::after, .ps-room-stage[open] > summary::after { content: '−'; }
+  .ps-room-group summary small { margin-left: auto; font: 400 .82rem var(--lx-sans); white-space: nowrap; color: var(--sage-deep); }
+  .ps-room-label { display: grid; gap: .15rem; }
+  .ps-room-label > span { font: 400 .86rem var(--lx-sans); color: var(--sage-deep); }
+  .ps-room-content { padding: .25rem 1rem 1rem; }
+  .ps-room-substage { padding: .4rem 0 1rem; }
+  .ps-room-substage + .ps-room-substage { border-top: 1px solid var(--cream-deep); padding-top: 1rem; }
+  .ps-room-substage h3 { font-size: 1.1rem; margin-bottom: .6rem; }
+  .ps-room-substage h3 small { font: 400 .8rem var(--lx-sans); color: var(--sage-deep); }
+  .ps-room-substage .ps-photos { margin-top: 0; }
+  .ps-progress-story + .ps-progress-story { border-top: 1px solid var(--cream-deep); margin-top: .9rem; padding-top: .9rem; }
+  .ps-progress-story .ps-progress-date { font-size: .86rem; font-weight: 650; margin: 0 0 .45rem; }
+  .ps-progress-copy { margin-bottom: .8rem; max-width: 65ch; }
+  .ps-progress-copy h4 { font: 600 1.03rem var(--lx-serif); margin: .15rem 0 .3rem; }
+  .ps-progress-copy p { margin: .25rem 0; line-height: 1.5; }
+  .ps-room-substage time { display: block; font-size: .75rem; color: var(--sage-deep); margin-top: .25rem; }
+  .ps-room-batch { margin: .8rem 0; }
+  .ps-room-batch > summary { cursor: pointer; padding: .6rem 0; font-size: .9rem; color: var(--sage-deep); font-weight: 600; }
+  .ps-room-stage > .ps-tests { margin-top: 1rem; }
+  .ps-room-stage { border-bottom: 1px solid var(--cream-deep); }
+  .ps-room-stage:last-child { border-bottom: 0; }
+  .ps-room-stage > summary { padding-inline: 0; }
+  .ps-room-stage > .ps-photos, .ps-room-stage > .ps-tests, .ps-room-stage > .ps-journey { margin: 0 0 1rem; }
+  .ps-room-stage .ps-photos img { aspect-ratio: 4/5; object-fit: contain; }
+  @media (max-width: 600px) { .ps-room-content { padding-inline: .75rem; } .ps-room-stage .ps-photos { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .65rem; } .ps-room-stage .ps-photos span { font-size: .8rem; } }
   .ps-story p { margin-bottom: 1rem; max-width: 65ch; color: color-mix(in srgb, var(--ink) 82%, transparent); }
 
   /* Google review screenshot */
