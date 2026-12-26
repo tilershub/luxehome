@@ -355,8 +355,10 @@ const playerUrl = `${embedUrl}${embedUrl.includes('?') ? '&' : '?'}${params.toSt
     backdrop-filter: blur(14px);
   }
   .lv-shell { display: flex; flex-direction: column; gap: .7rem; max-width: 100%; }
-  .lv-shell-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+  /* The bar takes the player width; a long title is cut, never the buttons. */
+  .lv-shell-bar { width: 0; min-width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
   .lv-shell-title {
+    min-width: 0;
     color: rgba(247,243,235,.9);
     font: 500 .9rem var(--lx-sans);
     letter-spacing: .08em;
