@@ -154,7 +154,7 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
   {beforeExtra.length > 0 && (
     <section class="ps-section">
       <h2>{compare ? 'More of the original bathroom' : 'Before the work'}</h2>
-      <div class="ps-photos">{beforeExtra.map((url) => <a href={url} data-zoom data-caption={caption(photo(url))}><img src={photo(url).variants?.medium ?? url} alt={photo(url).caption || `${project.title} before the work`} width="480" height="360" loading="lazy" decoding="async" /></a>)}</div>
+      <div class="ps-photos">{beforeExtra.map((url) => <a href={url} data-zoom data-caption={caption(photo(url))}><img src={photo(url).variants?.medium ?? url} alt={photo(url).caption || `${project.title} before the work`} width="480" height="360" loading="lazy" decoding="async" />{photo(url).caption && <span>{photo(url).caption}</span>}</a>)}</div>
     </section>
   )}
 
@@ -227,7 +227,7 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
         )}
         {(project.layout.zones ?? []).length > 0 && <div class="ps-zones">{project.layout.zones!.map((z, i) => <details name="ps-zone" data-zone={i} open={i === 0}><summary>{z.name}</summary>{z.note && <p>{z.note}</p>}</details>)}</div>}
       </div>}
-      {layoutPhotos.length > 0 && <div class="ps-photos">{layoutPhotos.map((url) => <a href={url} data-zoom data-caption={caption(photo(url))}><img src={photo(url).variants?.medium ?? url} alt={photo(url).caption || `${project.title} layout drawing`} width="480" height="360" loading="lazy" decoding="async" /></a>)}</div>}
+      {layoutPhotos.length > 0 && <div class="ps-photos">{layoutPhotos.map((url) => <a href={url} data-zoom data-caption={caption(photo(url))}><img src={photo(url).variants?.medium ?? url} alt={photo(url).caption || `${project.title} layout drawing`} width="480" height="360" loading="lazy" decoding="async" />{photo(url).caption && <span>{photo(url).caption}</span>}</a>)}</div>}
     </section>
   )}
 
