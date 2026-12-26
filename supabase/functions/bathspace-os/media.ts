@@ -1,5 +1,5 @@
 // Private originals, metadata-free web copies, publication and removal.
-import { ImageMagick, initializeImageMagick, MagickFormat, MagickReadSettings } from 'npm:@imagemagick/magick-wasm@0.0.35';
+import { ImageMagick, initializeImageMagick, MagickFormat, MagickImageInfo, MagickReadSettings } from 'npm:@imagemagick/magick-wasm@0.0.35';
 import { BASE, KEY, media, UserError, hex, sha256 } from './core.ts';
 
 const PRIVATE = 'bos-private', PUBLIC = 'luxehome-media';
@@ -102,8 +102,14 @@ const magick = () => ready ??= (async () => {
 })();
 function resize(bytes: Uint8Array, widths: number[]): { width: number; height: number; out: Map<number, Uint8Array> } {
   const settings = new MagickReadSettings();
-  // libjpeg decodes at a reduced scale, which keeps phone photos inside the CPU limit.
-  settings.setDefine(MagickFormat.Jpeg, 'size', `${widths[0] * 2}x${widths[0] * 2}`);
+  // Decode JPEGs at a reduced scale to stay inside the 256 MB and CPU limits.
+  // The library decodes well above this hint: 1000 gives 1,400-2,400 px.
+  settings.setDefine(MagickFormat.Jpeg, 'size', '1000x1000');
+  // Other formats cannot be decoded at a reduced scale, so refuse large ones first.
+  if (sniff(bytes)?.ext !== 'jpg') {
+    const info = MagickImageInfo.create(bytes);
+    if (info.width * info.height > 6_000_000) throw new UserError('This picture is too large to prepare for the website in its current format. The original is stored safely. Send it again as a JPEG.');
+  }
   const out = new Map<number, Uint8Array>(); let width = 0, height = 0;
   ImageMagick.read(bytes, settings, (img) => {
     img.autoOrient(); img.strip(); img.quality = 80;
