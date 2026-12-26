@@ -149,6 +149,12 @@ export interface ProjectFull extends LuxeProject {
   journey: ProjectJourneyStage[];
   crew: ProjectCrewMember[];
   tests: ProjectTest[];
+  videos: ProjectVideo[];
+}
+
+export interface ProjectVideo {
+  id: string; kind: 'finished' | 'design' | 'progress' | 'review'; youtube_id: string; is_short: boolean;
+  title: string; thumbnail_url: string; cover_ref: string | null; bathroom_label: string | null; sort_order: number;
 }
 
 export interface TeamMember {
@@ -184,7 +190,7 @@ export async function getDesignBySlug(slug:string):Promise<DesignFull|null>{
 }
 // The database is the only source of project content. There is deliberately no
 // JSON fallback: an old snapshot must never override or resurrect a record.
-const PROJECT_FIELDS='id,slug,title,location,project_ref,area_label,dimensions_label,design_id,duration_label,completed_label,story,client_requirements,estimate_label,before_image_url,before_image_urls,after_image_url,video_url,episode_1_url,episode_2_url,rating,review_text,review_by,review_screenshot_url,project_status,published,featured,created_at,updated_at,scope_items,exclusions,challenges,warranty_items,layout,seo_description,lx_project_gallery(id,image_url,sort_order,caption,kind,stage,taken_on,bathroom_label,width,height,variants),lx_project_specifications(id,section,category,item_name,brand,model_code,specification,image_url,catalog_item_id,sort_order),lx_project_journey(id,stage,date_label,entry_date,note,issue,fix,sort_order,image_urls,bathroom_label),lx_project_tests(id,test_type,status,bathroom_label,started_on,completed_on,method,measured_label,duration_label,acceptance_criteria,summary,sort_order),lx_project_crew(name,role,photo_url,tilershub_verified,sort_order)';
+const PROJECT_FIELDS='id,slug,title,location,project_ref,area_label,dimensions_label,design_id,duration_label,completed_label,story,client_requirements,estimate_label,before_image_url,before_image_urls,after_image_url,video_url,episode_1_url,episode_2_url,rating,review_text,review_by,review_screenshot_url,project_status,published,featured,created_at,updated_at,scope_items,exclusions,challenges,warranty_items,layout,seo_description,lx_project_gallery(id,source_ref,image_url,sort_order,caption,kind,stage,taken_on,bathroom_label,width,height,variants),lx_project_specifications(id,section,category,item_name,brand,model_code,specification,image_url,catalog_item_id,sort_order),lx_project_journey(id,stage,date_label,entry_date,note,issue,fix,sort_order,image_urls,bathroom_label),lx_project_tests(id,test_type,status,bathroom_label,started_on,completed_on,method,measured_label,duration_label,acceptance_criteria,summary,sort_order),lx_project_crew(name,role,photo_url,tilershub_verified,sort_order),lx_project_videos(id,kind,youtube_id,is_short,title,thumbnail_url,cover_ref,bathroom_label,sort_order)';
 const inOrder = <T extends {sort_order:number}>(rows:T[]|null)=>[...(rows ?? [])].sort((a,b)=>a.sort_order-b.sort_order);
 export class ProjectsUnavailable extends Error {}
 
@@ -193,9 +199,9 @@ async function readProjects(slug?:string): Promise<ProjectFull[]> {
  if(slug) query = query.eq('slug',slug);
  const {data,error} = await query.order('created_at',{ascending:false}).abortSignal(AbortSignal.timeout(8000));
  if(error || !data) { console.error('Project read failed',error?.message); throw new ProjectsUnavailable('Projects are temporarily unavailable'); }
- return (data as any[]).map(({lx_project_gallery,lx_project_specifications,lx_project_journey,lx_project_tests,lx_project_crew,...row})=>({
+ return (data as any[]).map(({lx_project_gallery,lx_project_specifications,lx_project_journey,lx_project_tests,lx_project_crew,lx_project_videos,...row})=>({
   ...row,story:publicProjectStory(row.story),
-  gallery:inOrder(lx_project_gallery),specifications:inOrder(lx_project_specifications),journey:inOrder(lx_project_journey),tests:inOrder(lx_project_tests),crew:inOrder(lx_project_crew),
+  gallery:inOrder(lx_project_gallery),specifications:inOrder(lx_project_specifications),journey:inOrder(lx_project_journey),tests:inOrder(lx_project_tests),crew:inOrder(lx_project_crew),videos:inOrder(lx_project_videos),
  })) as ProjectFull[];
 }
 
@@ -277,18 +283,4 @@ export async function getProducts(opts:{featured?:boolean}={}):Promise<LuxeProdu
 }
 export async function getProductBySlug(slug:string):Promise<LuxeProduct|null>{
  return (await getProducts()).find(p=>p.slug===slug)??null;
-}
-
-/** True when the URL is a YouTube Short, i.e. shot vertically. The embed
-    player is always 16:9, so a Short has to be cropped to fill a portrait
-    frame rather than sat inside one. */
-export function isYouTubeShort(url: string | null | undefined): boolean {
-  return Boolean(url && url.includes('/shorts/'));
-}
-
-/** youtube-nocookie embed URL from any YouTube URL/ID, or null. */
-export function youtubeEmbed(url: string | null | undefined): string | null {
-  if (!url) return null;
-  const m = url.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([a-zA-Z0-9_-]{11})/) || url.match(/^([a-zA-Z0-9_-]{11})$/);
-  return m ? `https://www.youtube-nocookie.com/embed/${m[1]}` : null;
 }

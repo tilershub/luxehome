@@ -3,7 +3,7 @@
    shown only when there is a record behind it. */
 import LuxeLayout from '../../layouts/LuxeLayout.astro';
 import VideoCard from './VideoCard.astro';
-import { youtubeEmbed, isYouTubeShort, type ProjectFull, type ProjectGalleryImage } from '../../lib/luxe';
+import { type ProjectFull, type ProjectGalleryImage, type ProjectVideo } from '../../lib/luxe';
 import { PROJECT_INITIATION, imageUrl, absoluteUrl, waLink } from '../../lib/luxe-config';
 import { breadcrumbSchema, jsonLd } from '../../lib/seo';
 import { TEST_NAMES, TEST_STATUS, plainDate, splitTimeline, layoutPlan } from '../../lib/project-presentation.mjs';
@@ -13,11 +13,6 @@ const { project } = Astro.props;
 const ongoing = project.project_status === 'in_progress';
 const construction = project.slug.includes('construction');
 const where = project.location ? ` in ${project.location}` : '';
-const video = youtubeEmbed(project.video_url);
-const episode1 = youtubeEmbed(project.episode_1_url);
-const episode2 = youtubeEmbed(project.episode_2_url);
-const projectVideoCover = project.after_image_url || project.before_image_url;
-
 type Photo = Pick<ProjectGalleryImage, 'image_url' | 'caption' | 'stage' | 'taken_on' | 'bathroom_label' | 'variants' | 'width' | 'height'>;
 const known = new Map(project.gallery.map((photo) => [photo.image_url, photo]));
 const photo = (url: string): Photo => known.get(url) ?? { image_url: url, caption: null, stage: null, taken_on: null, bathroom_label: null, variants: {}, width: null, height: null };
@@ -34,6 +29,21 @@ const layoutPhotos = unique([project.layout?.image_url, ...ofKind('layout')]);
 const compare = !ongoing && project.before_image_url && project.after_image_url ? { before: project.before_image_url, after: project.after_image_url } : null;
 const beforeExtra = beforePhotos.filter((u) => u !== compare?.before);
 
+/* Videos stay on YouTube and load only when played. A 3D design is always
+   labelled as a concept, so it can never pass for the finished room. */
+const VIDEO_LABEL = { design: '3D design', finished: 'Finished bathroom', progress: 'Construction', review: 'Client review' };
+const VIDEO_NOTE = { design: 'Design concept, not the finished bathroom.', finished: 'Filmed in the finished bathroom.', progress: 'Filmed during the work.', review: 'In the client’s own words.' };
+const videosOf = (kind: ProjectVideo['kind']) => project.videos.filter((v) => v.kind === kind).map((v) => {
+  const cover = v.cover_ref ? project.gallery.find((p) => p.source_ref === v.cover_ref) : undefined;
+  return {
+    id: v.id, title: v.title, portrait: v.is_short, embedUrl: `https://www.youtube-nocookie.com/embed/${v.youtube_id}`,
+    coverImage: cover ? cover.variants?.medium ?? cover.image_url : v.thumbnail_url,
+    eyebrow: [VIDEO_LABEL[v.kind], v.bathroom_label].filter(Boolean).join(' · '), description: VIDEO_NOTE[v.kind],
+  };
+});
+const designVideos = videosOf('design'), finishedVideos = videosOf('finished'), progressVideos = videosOf('progress'), reviewVideos = videosOf('review');
+const mainVideos = [...designVideos, ...finishedVideos];
+
 const plan = layoutPlan(project.layout);
 const { early, shown, late } = splitTimeline(project.journey, ongoing);
 const tests = project.tests.filter((t) => t.status !== 'not_applicable');
@@ -43,6 +53,7 @@ const facts = [
   [/day|week|month|20\d\d/i.test(project.duration_label ?? '') ? 'Duration' : 'Project', project.duration_label], ['Investment', project.estimate_label],
 ].filter(([, value]) => value);
 const sections = [
+  [mainVideos.length, 'videos', 'Videos'],
   [compare, 'before-after', 'Before & after'], [project.story || project.client_requirements, 'story', 'Story'], [project.layout, 'layout', 'Layout'],
   [project.journey.length, 'timeline', 'Timeline'], [tests.length, 'tests', 'Tests'], [project.specifications.length, 'materials', 'Materials'],
   [project.warranty_items.length, 'warranty', 'Warranty'],
@@ -61,18 +72,6 @@ const schema = jsonLd(
     creator: { '@type': 'Organization', name: 'BathSpace by LUXEhome', url: 'https://luxehome.lk' },
   },
 );
-const primaryVideo = video || episode2 || episode1;
-const videoSchema = (primaryVideo && project.after_image_url) ? jsonLd({
-  '@type': 'VideoObject',
-  name: `${project.title} — ${ongoing ? 'renovation progress' : 'completed bathroom walkthrough'}`,
-  description: `A walkthrough of the ${ongoing ? 'ongoing' : 'completed'} ${project.title} bathroom by BathSpace by LUXEhome${project.location ? `, ${project.location}` : ''}.`,
-  thumbnailUrl: [absoluteUrl(project.after_image_url)],
-  uploadDate: project.created_at ?? undefined,
-  embedUrl: primaryVideo,
-  publisher: { '@type': 'Organization', name: 'BathSpace by LUXEhome', url: 'https://luxehome.lk' },
-  regionsAllowed: 'LK',
-}) : null;
-
 const hasReview = Boolean(project.review_text?.trim() && project.review_by?.trim());
 const reviewSchema = hasReview && project.rating ? jsonLd({
   '@type': 'Review',
@@ -98,7 +97,6 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
   <Fragment slot="head">
     <script is:inline type="application/ld+json" set:html={schema}></script>
     {reviewSchema && <script is:inline type="application/ld+json" set:html={reviewSchema}></script>}
-    {videoSchema && <script is:inline type="application/ld+json" set:html={videoSchema}></script>}
   </Fragment>
 
   <section class="ps-hero">
@@ -138,6 +136,13 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
 
   {sections.length > 2 && <nav class="ps-nav" aria-label="On this page"><ul>{sections.map(([, id, name]) => <li><a href={`#${id}`}>{name}</a></li>)}</ul></nav>}
 
+  {mainVideos.length > 0 && (
+    <section class="ps-section" id="videos">
+      <h2>{designVideos.length && finishedVideos.length ? 'From 3D design to finished bathroom' : finishedVideos.length ? 'Watch the finished bathroom' : 'Watch the 3D design'}</h2>
+      <div class="ps-video-cards">{mainVideos.map((v) => <VideoCard {...v} />)}</div>
+    </section>
+  )}
+
   {compare && (
     <section class="ps-section" id="before-after">
       <h2>Before and after</h2>
@@ -174,35 +179,6 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
       )}
     </section>
   )}
-  {(episode1 || episode2) && projectVideoCover && (
-    <section class="ps-section">
-      <h2 class="lxr">{ongoing ? 'Construction progress videos' : 'Old Space → 3D Design → Construction → Final Reveal'}</h2>
-      <div class="ps-video-cards">
-        {episode1 && (
-          <VideoCard
-            title={`${project.title} — Episode 01`}
-            embedUrl={episode1}
-            coverImage={imageUrl(project.before_image_url || projectVideoCover, 700)}
-            portrait={isYouTubeShort(project.episode_1_url)}
-            eyebrow="Old space to 3D design"
-            description="Tap to watch episode one in its original vertical format."
-          />
-        )}
-        {episode2 && (
-          <VideoCard
-            title={`${project.title} — Episode 02`}
-            embedUrl={episode2}
-            coverImage={imageUrl(project.after_image_url || projectVideoCover, 700)}
-            portrait={isYouTubeShort(project.episode_2_url)}
-            eyebrow="Completed bathroom tour"
-            description="Tap to watch the final reveal in its original vertical format."
-          />
-        )}
-      </div>
-    </section>
-  )}
-
-
   {project.challenges.length > 0 && (
     <section class="ps-section">
       <h2>Challenges and solutions</h2>
@@ -252,6 +228,13 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
     <section class="ps-section">
       <h2>Construction photographs</h2>
       <div class="ps-photos">{sitePhotos.map((url) => { const p = photo(url); return <a href={url} data-zoom data-caption={caption(p)}><img src={p.variants?.medium ?? url} alt={p.caption || `${project.title}, ${p.stage ?? 'construction'}`} width="480" height="360" loading="lazy" decoding="async" />{(p.caption || p.stage) && <span>{p.caption || p.stage}</span>}</a>; })}</div>
+    </section>
+  )}
+
+  {progressVideos.length > 0 && (
+    <section class="ps-section">
+      <h2>Construction videos</h2>
+      <div class="ps-video-cards">{progressVideos.map((v) => <VideoCard {...v} />)}</div>
     </section>
   )}
 
@@ -329,26 +312,6 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
     </section>
   )}
 
-  <!-- Optional walkthrough video; photographs appear in the swipe gallery above. -->
-  {(video && projectVideoCover) && (
-    <section class="ps-section">
-      <h2 class="lxr">{ongoing ? 'Progress video' : 'Inside the build'}</h2>
-      {video && projectVideoCover && (
-        <div class="ps-video-cards ps-video-cards--single">
-          <VideoCard
-            title={`${project.title} — Project Walkthrough`}
-            embedUrl={video}
-            coverImage={imageUrl(projectVideoCover, 700)}
-            portrait={isYouTubeShort(project.video_url)}
-            eyebrow="Project walkthrough"
-            description="Tap to watch the vertical project walkthrough."
-          />
-        </div>
-      )}
-    </section>
-  )}
-
-
   {project.warranty_items.length > 0 && (
     <section class="ps-section" id="warranty">
       <h2>Warranty for this project</h2>
@@ -400,6 +363,13 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
           </figure>
         )}
       </div>
+    </section>
+  )}
+
+  {reviewVideos.length > 0 && (
+    <section class="ps-section">
+      <h2>{hasReview || project.review_screenshot_url ? 'Client review video' : 'What our client said'}</h2>
+      <div class="ps-video-cards">{reviewVideos.map((v) => <VideoCard {...v} />)}</div>
     </section>
   )}
 
@@ -498,9 +468,7 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
   .ps-review-proof img { width: 100%; height: auto; border: 1px solid var(--cream-deep); border-radius: 8px; }
   .ps-review-proof figcaption { margin-top: .45rem; color: color-mix(in srgb, var(--ink) 72%, transparent); font-size: .82rem; letter-spacing: .07em; text-transform: uppercase; }
 
-  .ps-video-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 330px)); gap: 1.2rem; }
-  .ps-video-cards--single { grid-template-columns: minmax(0, 330px); margin-bottom: 1.4rem; }
-  @media (max-width: 700px) { .ps-video-cards { grid-template-columns: minmax(0, 300px); } }
+  .ps-video-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 330px)); gap: 1.6rem 1.2rem; align-items: start; }
   /* Actual project specifications — responsive, readable without large tables */
   .ps-specifications { max-width: 1100px; }
   .ps-spec-intro { max-width: 65ch; color: color-mix(in srgb, var(--ink) 75%, transparent); margin-bottom: 1.1rem; }

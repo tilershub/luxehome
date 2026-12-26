@@ -1,6 +1,7 @@
 // BathSpace OS: the authenticated bridge between ChatGPT and the private
 // business records. Reached through https://luxehome.lk/api/*. See README.md.
-import { b64url, call, KEY, media, oauth, sha256, token, UserError, BASE } from './core.ts';
+import { b64url, call, KEY, media, oauth, sha256, token, UserError, BASE, video } from './core.ts';
+import { lookUp } from './youtube.ts';
 import { describe, problem, SCOPE, TOOLS } from './tools.ts';
 import { derive, download, process, publishPhoto, removePublic, signedLink, storeDocument, storePhoto } from './media.ts';
 
@@ -81,14 +82,31 @@ async function run(name: string, a: Args, actor: string): Promise<Args> {
       const d = await media('get_document', { id: a.id }, actor);
       return { ok: true, id: d.id, title: d.title, version: d.version, status: d.status, link: d.drive_url ?? await signedLink(d.storage_path), ...(d.drive_url ? {} : { expires_in_minutes: 10 }) };
     }
-    case 'publish_to_website': if (a.item === 'photo') return { ok: true, ...await publishPhoto(a, actor) }; return await call(name, a, actor);
+    case 'save_video': {
+      const { youtube_url, ...d } = a;
+      if (!youtube_url && !d.id) throw new UserError('Give the YouTube link.');
+      const r = await video('save', { ...d, ...(youtube_url ? await lookUp(youtube_url) : {}) }, actor);
+      return { ok: true, ...r, website: r.video.publication_status === 'published' ? 'Live. The change is already on the page.' : 'Not published. Show the founder the video title, channel and type, then use publish_to_website with item video.' };
+    }
+    case 'get_project': return { ...await call(name, a, actor), videos: await video('list', a, actor) };
+    case 'publish_to_website':
+      if (a.item === 'video') {
+        const v = await video('get', { id: a.id }, actor);
+        // Check again: it may have been made private, removed or retitled since.
+        await video('save', { id: a.id, founder_approved: a.founder_approved, ...await lookUp(`https://youtu.be/${v.youtube_id}`) }, actor);
+        return { ok: true, ...await video('publish', a, actor) };
+      }
+      if (a.item === 'photo') return { ok: true, ...await publishPhoto(a, actor) }; return await call(name, a, actor);
     case 'unpublish_from_website': {
+      if (a.item === 'video') return { ok: true, ...await video('unpublish', a, actor) };
       const { delete_public_files, ...r } = await call(name, a, actor);
       try { await removePublic(delete_public_files); } catch (e) { await report(name, e, actor); return { ...r, warning: 'Removed from the page, but a public image file could not be deleted. Tell the developer.' }; }
       return { ...r, public_files_deleted: delete_public_files.length };
     }
     case 'verify_publication': {
-      const w = await media('public_check', { project_id: a.project_id }, actor), url = `${SITE}/projects/${w.slug}`;
+      const [w, vids] = await Promise.all([media('public_check', { project_id: a.project_id }, actor), video('list', { project_id: a.project_id }, actor)]);
+      w.entries.videos = vids.map((v: Args) => v.public_id).filter(Boolean);
+      const url = `${SITE}/projects/${w.slug}`;
       const r = await fetch(`${url}?verify=${Date.now()}`, { redirect: 'manual', signal: AbortSignal.timeout(20_000) }), html = await r.text();
       if (!w.published) return { ok: r.status === 404, url, expected: 'hidden', http_status: r.status, checked_at: new Date().toISOString() };
       const missing: Args = {}; for (const [k, v] of Object.entries(w.entries as Record<string, string[]>)) { const m = v.filter((x) => !html.includes(x)); if (m.length) missing[k] = m; }

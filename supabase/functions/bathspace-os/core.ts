@@ -19,4 +19,5 @@ async function rpc(fn: string, body: unknown) {
 }
 export const call = (tool: string, args: unknown, actor: string) => rpc('bos_call', { p_tool: tool, p_args: args, p_actor: actor });
 export const media = (op: string, a: unknown, actor: string) => rpc('bos_media', { p_op: op, a, p_actor: actor });
+export const video = (op: string, a: unknown, actor: string) => rpc('bos_video', { p_op: op, a, p_actor: actor });
 export const oauth = (op: string, a: unknown) => rpc('bos_oauth', { p_op: op, a });

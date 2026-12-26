@@ -1,5 +1,7 @@
 ---
 interface Props {
+  /** Unique on the page; also lets verify_publication find the video. */
+  id: string;
   title: string;
   embedUrl: string;
   coverImage: string;
@@ -13,6 +15,7 @@ interface Props {
 }
 
 const {
+  id,
   title,
   embedUrl,
   coverImage,
@@ -22,7 +25,7 @@ const {
   portrait = true,
 } = Astro.props;
 
-const dialogId = `video-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
+const dialogId = `video-${id}`;
 const videoId = embedUrl.match(/embed\/([a-zA-Z0-9_-]{11})/)?.[1] ?? '';
 
 /* Muted autoplay is the only kind iOS honours, so the video starts the moment
@@ -48,7 +51,7 @@ const playerUrl = `${embedUrl}${embedUrl.includes('?') ? '&' : '?'}${params.toSt
 
 <article class="lv-card lxr" data-video-card>
   <button
-    class="lv-cover"
+    class:list={['lv-cover', { 'is-wide': !portrait }]}
     type="button"
     data-video-open
     data-video-src={playerUrl}
@@ -57,7 +60,7 @@ const playerUrl = `${embedUrl}${embedUrl.includes('?') ? '&' : '?'}${params.toSt
     aria-expanded="false"
     aria-label={`Play ${title}`}
   >
-    <img src={coverImage} alt="" loading="lazy" width="540" height="960" />
+    <img src={coverImage} alt="" loading="lazy" width={portrait ? 540 : 960} height={portrait ? 960 : 540} decoding="async" />
     <span class="lv-shade" aria-hidden="true"></span>
     <span class="lv-play" aria-hidden="true">
       <svg viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"></path></svg>
@@ -115,8 +118,8 @@ const playerUrl = `${embedUrl}${embedUrl.includes('?') ? '&' : '?'}${params.toSt
             sent to YouTube; the design's own render stays on screen and the
             next step is offered instead. */}
         <div class="lv-fallback" data-video-fallback hidden>
-          <p>The walkthrough is taking a moment.</p>
-          <small>Every view of this design is on the page below.</small>
+          <p>The video is taking a moment.</p>
+          <small>The project photographs are on this page.</small>
           <button type="button" data-video-retry>Try again</button>
           <a href="/book-site-inspection">Start my bathroom project</a>
         </div>
@@ -282,6 +285,8 @@ const playerUrl = `${embedUrl}${embedUrl.includes('?') ? '&' : '?'}${params.toSt
     cursor: pointer;
     box-shadow: 0 18px 42px rgba(43,50,42,.14);
   }
+  .lv-cover.is-wide { aspect-ratio: 16 / 9; }
+  .lv-cover.is-wide .lv-cover-copy strong { font-size: 1.15rem; }
   .lv-cover img {
     width: 100%;
     height: 100%;

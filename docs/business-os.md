@@ -21,7 +21,13 @@ Reference: https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-a
 - If ChatGPT cannot pass the file, ask for "an upload link". It opens a private page for 60 minutes where photos can be added from the phone.
 - JPEG, PNG and WebP get web copies automatically. HEIC and AVIF originals are kept, but need a JPEG copy before publishing.
 - Originals stay private. Published copies are WebP at three sizes with camera and location data removed.
-- Videos are not hosted. Use a YouTube link.
+
+## Videos
+
+- Videos stay on YouTube. In ChatGPT say, for example: "Add this YouTube Short to Avissawella as the finished video for the ground-floor bathroom: [link]". `save_video` checks that the video exists and may play on other websites. It must be Public or Unlisted with "Allow embedding" on.
+- Types: `finished`, `design` (always labelled as a concept), `progress`, `review`. Publishing needs the founder's yes: `publish_to_website` with item `video`. Removal uses `unpublish_from_website` and leaves the video on YouTube.
+- The YouTube title is visible in the player, so a title that names the client is refused.
+- A project photo can be the cover (`cover_photo_id`). Visitors load YouTube's player only when they press play; without a cover photo the cover image itself comes from YouTube.
 
 ## Publishing
 
@@ -55,4 +61,4 @@ Failed tool calls return a short reference. Look it up in `business_os.audit_log
 
 ## Migrations
 
-`20261226010000`, `20261226011000` (applied to production in five parts: `business_os_operations_1` to `_5`) and `20261226012000`. Local checks: `supabase/tests/business_os.test.sql`.
+`20261226010000`, `20261226011000` (applied to production in five parts: `business_os_operations_1` to `_5`) , `20261226012000` and `20261226013000`. Local checks: `supabase/tests/business_os.test.sql`.
