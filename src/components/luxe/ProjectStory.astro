@@ -130,7 +130,7 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
         </div>
       )}
     </section>
-  ) : beforePhotos.length === 0 && (
+  ) : beforePhotos.length === 0 && sitePhotos.length === 0 && inTimeline.size === 0 && (
     <p class="ps-note">{ongoing ? 'Site photographs will appear here as they are approved.' : 'The original photographs of this project are not available here yet. The recorded details are below.'}</p>
   )}
 
