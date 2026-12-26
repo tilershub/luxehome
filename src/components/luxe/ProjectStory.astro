@@ -36,11 +36,25 @@ const beforeExtra = beforePhotos.filter((u) => u !== compare?.before);
 
 const plan = layoutPlan(project.layout);
 const allTests = project.tests.filter((t) => t.status !== 'not_applicable');
-const roomKey = (label: string | null | undefined) => label?.trim().toLowerCase().replace(/\s+/g, ' ') || '';
+// Bathroom numbers are independent of the building floor. A numbered label may
+// carry an optional floor or room description without changing its group.
+const explicitRoomNumber = (label: string | null | undefined) => {
+  const match = label?.trim().match(/^bathroom\s*(?:no\.?\s*|#\s*)?0*(\d+)\b/i);
+  const n = match ? Number(match[1]) : 0;
+  return Number.isSafeInteger(n) && n > 0 ? n : 0;
+};
+const roomKey = (label: string | null | undefined) => {
+  const n = explicitRoomNumber(label);
+  return n ? 'bathroom-number-' + n : label?.trim().toLowerCase().replace(/\s+/g, ' ') || '';
+};
+const roomDescription = (label: string) => {
+  if (explicitRoomNumber(label)) return label.replace(/^bathroom\s*(?:no\.?\s*|#\s*)?0*\d+\b\s*[-–—:·]?\s*/i, '').trim();
+  return label.replace(/^((?:ground|first|second|third|fourth|fifth|basement|\d+(?:st|nd|rd|th)) floor) bathroom$/i, '$1');
+};
 const roomLabels = new Map<string, string>();
 for (const entry of [...project.gallery, ...project.journey, ...allTests]) {
   const key = roomKey(entry.bathroom_label);
-  if (key && !roomLabels.has(key)) roomLabels.set(key, entry.bathroom_label!.trim());
+  if (key && (!roomLabels.has(key) || (!roomDescription(roomLabels.get(key)!) && roomDescription(entry.bathroom_label!)))) roomLabels.set(key, entry.bathroom_label!.trim());
 }
 const grouped = roomLabels.size > 0;
 const stageNames = ['Before renovation', 'Layout plans', '3D design', 'Demolition', 'Civil works', 'Plumbing', 'Pressure testing', 'Electrical wiring', 'Waterproofing', 'Flood testing', 'Screeding', 'Tiling', 'Ceiling works', 'Fixture installation', 'Other construction progress', 'Completed bathroom'];
@@ -81,12 +95,43 @@ if (grouped) {
   if (project.after_image_url) addRoomPhoto('', { ...photo(project.after_image_url), kind: ongoing ? 'progress' : 'finished' });
   if (project.layout?.image_url) addRoomPhoto('', { ...photo(project.layout.image_url), kind: 'layout' });
 }
-const roomGroups = [...roomLabels.entries(), ...(roomPhotos.get('')?.length ? [['', 'Project-wide photographs'] as [string,string]] : [])].map(([key,label]) => ({
-  key, label,
-  stages: stageNames.map(name => ({ name, photos: (roomPhotos.get(key) ?? []).filter(p => stageOf(p.kind, p.stage, p.caption ?? '') === name) })).filter(s => s.photos.length),
-  journey: key ? project.journey.filter(j => roomKey(j.bathroom_label) === key) : [],
-  tests: key ? allTests.filter(t => roomKey(t.bathroom_label) === key) : [],
-})).filter(g => g.stages.length || g.journey.length || g.tests.length);
+const floorRank = (label: string) => {
+  const floors = ['basement','ground','first','second','third','fourth','fifth','sixth','seventh','eighth','ninth','tenth'];
+  const i = floors.findIndex(f => new RegExp('\\b' + f + '\\s+floor\\b','i').test(label));
+  return i < 0 ? 100 : i;
+};
+const roomEntries = [...roomLabels.entries()].sort((a,b) => {
+  const an = explicitRoomNumber(a[1]), bn = explicitRoomNumber(b[1]);
+  return (an && bn ? an-bn : an ? -1 : bn ? 1 : floorRank(a[1])-floorRank(b[1])) || a[1].localeCompare(b[1],undefined,{numeric:true});
+});
+const usedRoomNumbers = new Set(roomEntries.map(([,label])=>explicitRoomNumber(label)).filter(Boolean));
+let nextRoomNumber = 1;
+const numberedRooms = roomEntries.map(([key,label]) => {
+  let number = explicitRoomNumber(label);
+  if (!number) { while (usedRoomNumbers.has(nextRoomNumber)) nextRoomNumber++; number = nextRoomNumber++; usedRoomNumbers.add(number); }
+  return {key,label,number,description:roomDescription(label)};
+}).sort((a,b)=>a.number-b.number);
+const roomGroups = [...numberedRooms, ...(roomPhotos.get('')?.length ? [{key:'',label:'Project-wide photographs',number:0,description:''}] : [])].map(room => {
+  const stages = stageNames.map(name => ({
+    name, photos: (roomPhotos.get(room.key) ?? []).filter(p => stageOf(p.kind, p.stage, p.caption ?? '') === name)
+      .sort((a,b) => (a.taken_on || '9999').localeCompare(b.taken_on || '9999'))
+  })).filter(s => s.photos.length);
+  const journey = room.key ? project.journey.filter(j=>roomKey(j.bathroom_label)===room.key) : [];
+  const tests = room.key ? allTests.filter(t=>roomKey(t.bathroom_label)===room.key) : [];
+  const categories = [
+    {name:'Before renovation', names:[stageNames[0]]},
+    {name:'Layout plans', names:[stageNames[1]]},
+    {name:'3D design', names:[stageNames[2]]},
+    {name:'Construction progress', names:[stageNames[3],stageNames[4],stageNames[5],stageNames[7],stageNames[8],stageNames[10],stageNames[11],stageNames[12],stageNames[13],stageNames[14]]},
+    {name:'Quality tests', names:[stageNames[6],stageNames[9]]},
+    {name:'Completed bathroom', names:[stageNames[15]]}
+  ].map(category => {
+    const groups = category.names.map(name=>stages.find(s=>s.name===name)).filter((stage): stage is (typeof stages)[number] => Boolean(stage));
+    return {...category, groups, count:groups.reduce((sum,stage)=>sum+stage.photos.length,0)};
+  }).filter(category => category.count || (category.name==='Construction progress' && journey.length) || (category.name==='Quality tests' && tests.length));
+  return {...room, title:room.number ? 'Bathroom ' + String(room.number).padStart(2,'0') : room.label, stages, journey, tests, categories};
+}).filter(g => g.categories.length);
+const photoBatches = (photos: RoomPhoto[], limit=8) => Array.from({length:Math.ceil(photos.length/limit)},(_,i)=>photos.slice(i*limit,(i+1)*limit));
 const sharedJourney = grouped ? project.journey.filter(j => !roomKey(j.bathroom_label)) : project.journey;
 const { early, shown, late } = splitTimeline(sharedJourney, ongoing);
 const tests = grouped ? allTests.filter(t => !roomKey(t.bathroom_label)) : allTests;
@@ -167,18 +212,26 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
       <p class="ps-lead">Choose a bathroom to see its original condition, design, construction stages, technical tests and finished photographs. Only available records are shown.</p>
       {roomGroups.map((group, index) => (
         <details class="ps-room-group" name="ps-bathroom" open={index === 0}>
-          <summary><span>{group.label}</span><small>{group.stages.reduce((n,s) => n+s.photos.length,0)} images</small></summary>
+          <summary><span class="ps-room-label"><strong>{group.title}</strong>{group.description && <span>{group.description}</span>}</span><small>{group.stages.reduce((n,s) => n+s.photos.length,0)} images</small></summary>
           <div class="ps-room-content">
-            {group.stages.map((stage, si) => (
-              <details class="ps-room-stage" open={stage.name === 'Completed bathroom' || (si === 0 && !group.stages.some(s => s.name === 'Completed bathroom'))}>
-                <summary><span>{stage.name}</span><small>{stage.photos.length} {stage.photos.length === 1 ? 'image' : 'images'}</small></summary>
-                <div class="ps-photos" data-zoom-scope>
-                  {stage.photos.map(p => <a href={p.image_url} data-zoom data-caption={caption(p) || stage.name}><img src={p.variants?.medium ?? p.image_url} srcset={srcset(p)} sizes="(max-width: 600px) 50vw, 280px" width={p.width ?? 480} height={p.height ?? 360} alt={p.caption || group.label + ' — ' + stage.name} loading="lazy" decoding="async" />{p.caption && <span>{p.caption}</span>}</a>)}
-                </div>
+            {group.categories.map((category, ci) => (
+              <details class="ps-room-stage" open={category.name === 'Completed bathroom' || (ci === 0 && !group.categories.some(c => c.name === 'Completed bathroom'))}>
+                <summary><span>{category.name}</span>{category.count > 0 && <small>{category.count} {category.count === 1 ? 'image' : 'images'}</small>}</summary>
+                {category.groups.map(stage => (
+                  <div class="ps-room-substage">
+                    {category.name !== stage.name && <h3>{stage.name} <small>· {stage.photos.length} {stage.photos.length === 1 ? 'image' : 'images'}</small></h3>}
+                    <div data-zoom-scope>
+                      {photoBatches(stage.photos).map((batch, bi) => {
+                        const gallery = <div class="ps-photos">{batch.map(p => <a href={p.image_url} data-zoom data-caption={caption(p) || stage.name}><img src={p.variants?.medium ?? p.image_url} srcset={srcset(p)} sizes="(max-width: 600px) 50vw, 280px" width={p.width ?? 480} height={p.height ?? 360} alt={p.caption || group.title + ' — ' + stage.name} loading="lazy" decoding="async" />{p.caption && <span>{p.caption}</span>}{p.taken_on && <time datetime={p.taken_on}>{plainDate(p.taken_on)}</time>}</a>)}</div>;
+                        return bi === 0 ? gallery : <details class="ps-room-batch"><summary>More photographs · {bi * 8 + 1}–{bi * 8 + batch.length} of {stage.photos.length}</summary>{gallery}</details>;
+                      })}
+                    </div>
+                  </div>
+                ))}
+                {category.name === 'Construction progress' && group.journey.length > 0 && <details class="ps-room-batch"><summary>Construction diary · {group.journey.length} entries</summary><ol class="ps-journey">{group.journey.map(j => <li data-entry={j.id} class:list={{planned:/planned/i.test(j.stage)}}>{(j.entry_date || j.date_label) && <time datetime={j.entry_date ?? undefined}>{j.date_label ?? plainDate(j.entry_date)}</time>}<h3>{j.stage}</h3>{j.note && <p>{j.note}</p>}{j.issue && <p><strong>Found:</strong> {j.issue}</p>}{j.fix && <p><strong>Solution:</strong> {j.fix}</p>}</li>)}</ol></details>}
+                {category.name === 'Quality tests' && group.tests.length > 0 && <div class="ps-tests">{group.tests.map(t => <article data-entry={t.id}><header><h3>{TEST_NAMES[t.test_type] ?? t.test_type.replaceAll('_',' ')}</h3><span class={`ps-status ps-status--${t.status}`}>{TEST_STATUS[t.status]}</span></header>{t.summary && <p>{t.summary}</p>}<dl>{[['Started',plainDate(t.started_on)],['Completed',plainDate(t.completed_on)],['Method',t.method],['Measured',t.measured_label],['Duration',t.duration_label],['Accepted when',t.acceptance_criteria]].filter(([,v])=>v).map(([k,v])=><div><dt>{k}</dt><dd>{v}</dd></div>)}</dl></article>)}</div>}
               </details>
             ))}
-            {group.journey.length > 0 && <details class="ps-room-stage"><summary>Construction diary</summary><ol class="ps-journey">{group.journey.map(j => <li data-entry={j.id} class:list={{planned:/planned/i.test(j.stage)}}>{(j.entry_date || j.date_label) && <time datetime={j.entry_date ?? undefined}>{j.date_label ?? plainDate(j.entry_date)}</time>}<h3>{j.stage}</h3>{j.note && <p>{j.note}</p>}{j.issue && <p><strong>Found:</strong> {j.issue}</p>}{j.fix && <p><strong>Solution:</strong> {j.fix}</p>}</li>)}</ol></details>}
-            {group.tests.length > 0 && <details class="ps-room-stage"><summary>Technical test results</summary><div class="ps-tests">{group.tests.map(t => <article data-entry={t.id}><header><h3>{TEST_NAMES[t.test_type] ?? t.test_type.replaceAll('_',' ')}</h3><span class={`ps-status ps-status--${t.status}`}>{TEST_STATUS[t.status]}</span></header>{t.summary && <p>{t.summary}</p>}<dl>{[['Started',plainDate(t.started_on)],['Completed',plainDate(t.completed_on)],['Method',t.method],['Measured',t.measured_label],['Duration',t.duration_label],['Accepted when',t.acceptance_criteria]].filter(([,v])=>v).map(([k,v])=><div><dt>{k}</dt><dd>{v}</dd></div>)}</dl></article>)}</div></details>}
           </div>
         </details>
       ))}
@@ -540,7 +593,7 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
   back.addEventListener('click', function () { show(at - 1); }); fwd.addEventListener('click', function () { show(at + 1); });
   viewer.querySelector('[data-close]').addEventListener('click', function () { viewer.close(); });
   viewer.addEventListener('click', function (e) { if (e.target === viewer) viewer.close(); });
-  viewer.addEventListener('close', function () { document.documentElement.style.overflow = ''; img.removeAttribute('src'); links[at].focus({ preventScroll: true }); });
+  viewer.addEventListener('close', function () { document.documentElement.style.overflow = ''; img.removeAttribute('src'); var target = links[at]; for (var parent = target.parentElement; parent; parent = parent.parentElement) { if (parent.tagName === 'DETAILS') parent.open = true; } target.focus({ preventScroll: true }); });
   viewer.addEventListener('keydown', function (e) { if (links.length > 1 && e.key === 'ArrowRight') show(at + 1); if (links.length > 1 && e.key === 'ArrowLeft') show(at - 1); });
   viewer.addEventListener('touchstart', function (e) { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
   viewer.addEventListener('touchend', function (e) { if (x0 === null || links.length < 2) return; var d = e.changedTouches[0].clientX - x0; if (Math.abs(d) > 45) show(at + (d < 0 ? 1 : -1)); x0 = null; }, { passive: true });
@@ -575,7 +628,18 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
   .ps-room-group > summary::after, .ps-room-stage > summary::after { content: '+'; color: var(--sage-deep); font-size: 1.3rem; }
   .ps-room-group[open] > summary::after, .ps-room-stage[open] > summary::after { content: '−'; }
   .ps-room-group summary small { margin-left: auto; font: 400 .82rem var(--lx-sans); white-space: nowrap; color: var(--sage-deep); }
+  .ps-room-label { display: grid; gap: .15rem; }
+  .ps-room-label > span { font: 400 .86rem var(--lx-sans); color: var(--sage-deep); }
   .ps-room-content { padding: .25rem 1rem 1rem; }
+  .ps-room-substage { padding: .4rem 0 1rem; }
+  .ps-room-substage + .ps-room-substage { border-top: 1px solid var(--cream-deep); padding-top: 1rem; }
+  .ps-room-substage h3 { font-size: 1.1rem; margin-bottom: .6rem; }
+  .ps-room-substage h3 small { font: 400 .8rem var(--lx-sans); color: var(--sage-deep); }
+  .ps-room-substage .ps-photos { margin-top: 0; }
+  .ps-room-substage time { display: block; font-size: .75rem; color: var(--sage-deep); margin-top: .25rem; }
+  .ps-room-batch { margin: .8rem 0; }
+  .ps-room-batch > summary { cursor: pointer; padding: .6rem 0; font-size: .9rem; color: var(--sage-deep); font-weight: 600; }
+  .ps-room-stage > .ps-tests { margin-top: 1rem; }
   .ps-room-stage { border-bottom: 1px solid var(--cream-deep); }
   .ps-room-stage:last-child { border-bottom: 0; }
   .ps-room-stage > summary { padding-inline: 0; }
