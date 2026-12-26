@@ -1,0 +1,9 @@
+---
+/* Server island: keeps recorded values current on the static pricing page. */
+import { getProjectsForMarketing } from '../../lib/luxe';
+const examples = (await getProjectsForMarketing()).filter(p => p.project_status === 'completed' && p.after_image_url && p.estimate_label).slice(0, 4);
+---
+{examples.length > 0 && <section class="pi"><h2>Real projects. Recorded investments.</h2><p>These are historical project values, not current fixed-price offers. Compare the scope and finishes in each project story.</p><div class="pi-grid">{examples.map(project => <article><h3>{project.title}</h3><p><strong>{project.estimate_label}</strong></p><p>{project.client_requirements}</p><a href={`/projects/${project.slug}`}>See scope, finishes &amp; project story →</a></article>)}</div></section>}
+<style>
+  .pi{width:min(1100px,calc(100% - 34px));margin:auto;padding:1.5rem 0 4rem}.pi-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin-top:1rem}.pi article{background:#fff;border:1px solid #2b322a16;border-radius:10px;padding:24px}.pi article p{color:#586057}@media(max-width:800px){.pi-grid{grid-template-columns:1fr}}
+</style>

@@ -10,7 +10,7 @@ interface Props {
 const { project, compact = false } = Astro.props;
 const cover = project.after_image_url || project.before_image_url;
 const status = project.project_status ?? 'completed';
-const construction = project.slug === 'naiwala-five-bathroom-construction';
+const construction = project.slug.includes('construction');
 const returningClient = project.slug === 'gampaha-returning-client-two-bathrooms';
 const badge = returningClient && status === 'in_progress'
   ? '1 completed · 1 ongoing'

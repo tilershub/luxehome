@@ -1,6 +1,6 @@
-/* Public catalogue: version-controlled static snapshots, no Supabase client. */
+/* Projects are read live from Supabase. Designs, shop, team and articles are
+   version-controlled static snapshots. */
 import { createServerSupabase } from './supabase';
-import projectArchive from '../data/public-projects.json';
 import catalogue from '../data/public-catalogue.json';
 import designDetails from '../data/public-design-details.json';
 import { publicProjectStory } from './project-presentation.mjs';
@@ -82,7 +82,12 @@ export interface LuxeProject {
   project_status?: 'completed' | 'in_progress' | 'proposed';
   published: boolean;
   featured: boolean;
-  created_at?: string;
+  created_at?: string; updated_at?: string;
+  dimensions_label?: string | null; before_image_urls?: string[] | null;
+  scope_items: string[]; exclusions: string[];
+  challenges: { challenge: string; solution: string }[];
+  warranty_items: { item: string; period: string; note?: string }[];
+  layout: ProjectLayout | null; seo_description?: string | null;
   design?: Pick<Design, 'slug' | 'name' | 'collection'> | null;
 }
 
@@ -107,8 +112,28 @@ export interface ProjectSpecification {
   sort_order: number;
 }
 
-export interface ProjectGalleryImage { image_url: string; sort_order: number; }
+/** Zones are drawn on the plan only when their measured position is recorded.
+    x, y, w and h are percentages of the room. */
+export interface ProjectLayout {
+  length?: number; width?: number; unit?: string; note?: string; image_url?: string;
+  zones?: { name: string; note?: string; x?: number; y?: number; w?: number; h?: number }[];
+}
+export interface ProjectGalleryImage {
+  id: string; image_url: string; sort_order: number; caption: string | null;
+  kind: 'existing' | 'before' | 'progress' | 'finished' | 'layout' | 'evidence';
+  stage: string | null; taken_on: string | null; bathroom_label: string | null;
+  width: number | null; height: number | null;
+  variants: { large?: string; medium?: string; small?: string };
+}
+export interface ProjectTest {
+  id: string; test_type: string;
+  status: 'pending' | 'in_progress' | 'passed' | 'failed' | 'corrective_action_required' | 'not_applicable';
+  bathroom_label: string | null; started_on: string | null; completed_on: string | null;
+  method: string | null; measured_label: string | null; duration_label: string | null;
+  acceptance_criteria: string | null; summary: string | null; sort_order: number;
+}
 export interface ProjectJourneyStage {
+  id: string; entry_date: string | null; bathroom_label: string | null;
   stage: string; date_label: string | null; note: string | null;
   issue: string | null; fix: string | null; sort_order: number;
   image_urls?: string[] | null;
@@ -123,6 +148,7 @@ export interface ProjectFull extends LuxeProject {
   gallery: ProjectGalleryImage[];
   journey: ProjectJourneyStage[];
   crew: ProjectCrewMember[];
+  tests: ProjectTest[];
 }
 
 export interface TeamMember {
@@ -143,7 +169,6 @@ export interface LuxeProduct {
 }
 
 
-const projects = projectArchive.projects as unknown as ProjectFull[];
 const designs = catalogue.designs as unknown as Design[];
 const allVariants = catalogue.variants as unknown as (ShopVariant & {sort_order:number})[];
 const shop = catalogue.shop as unknown as ShopFixture[];
@@ -157,39 +182,41 @@ export async function getDesignBySlug(slug:string):Promise<DesignFull|null>{
  const d=designs.find(x=>x.slug===slug);if(!d)return null;
  return {...d,drawings:byDesign(designDetails.drawings,d.id),fixtures:byDesign(designDetails.fixtures,d.id),price_tiers:byDesign(designDetails.price_tiers,d.id),materials:byDesign(designDetails.materials,d.id),faq:byDesign(designDetails.faq,d.id)} as unknown as DesignFull;
 }
-// CMS is authoritative for published projects. Keep the one legacy-only
-// Naiwala archive until it is migrated; do not resurrect unpublished CMS rows.
-async function currentProjects(): Promise<ProjectFull[]> {
- const legacy = projects.filter(p=>p.slug==='naiwala-five-bathroom-construction');
- try {
-  const db = createServerSupabase();
-  const {data,error} = await db.from('lx_projects').select('id,slug,title,location,project_ref,area_label,design_id,duration_label,completed_label,story,client_requirements,estimate_label,before_image_url,after_image_url,video_url,episode_1_url,episode_2_url,rating,review_text,review_by,project_status,published,featured,created_at,lx_project_gallery(image_url,sort_order),lx_project_specifications(id,section,category,item_name,brand,model_code,specification,image_url,catalog_item_id,sort_order),lx_project_journey(stage,date_label,note,issue,fix,sort_order,image_urls)').eq('published',true);
-  if(error || !data) throw new ProjectArchiveUnavailable('Public portfolio unavailable');
-  const sorted = <T extends {sort_order:number}>(rows:T[])=>[...rows].sort((a,b)=>a.sort_order-b.sort_order);
-  const live = data.filter(p=>p.project_status!=='proposed').map(row=>{
-   const old=projects.find(p=>p.slug===row.slug);
-   const {lx_project_gallery:gallery,lx_project_specifications:specifications,lx_project_journey:journey,...fields}=row;
-   return {...fields,after_image_url:fields.after_image_url || old?.after_image_url || null,
-    before_image_url:fields.before_image_url || old?.before_image_url || null,
-    gallery:sorted(gallery ?? []),specifications:sorted(specifications ?? []),journey:sorted(journey ?? []),crew:old?.crew ?? [],design:old?.design ?? null} as ProjectFull;
-  });
-  return [...live,...legacy.filter(p=>!live.some(q=>q.slug===p.slug))];
- } catch (error) {
-  console.error('Public portfolio read failed',error);
-  return legacy;
- }
+// The database is the only source of project content. There is deliberately no
+// JSON fallback: an old snapshot must never override or resurrect a record.
+const PROJECT_FIELDS='id,slug,title,location,project_ref,area_label,dimensions_label,design_id,duration_label,completed_label,story,client_requirements,estimate_label,before_image_url,before_image_urls,after_image_url,video_url,episode_1_url,episode_2_url,rating,review_text,review_by,review_screenshot_url,project_status,published,featured,created_at,updated_at,scope_items,exclusions,challenges,warranty_items,layout,seo_description,lx_project_gallery(id,image_url,sort_order,caption,kind,stage,taken_on,bathroom_label,width,height,variants),lx_project_specifications(id,section,category,item_name,brand,model_code,specification,image_url,catalog_item_id,sort_order),lx_project_journey(id,stage,date_label,entry_date,note,issue,fix,sort_order,image_urls,bathroom_label),lx_project_tests(id,test_type,status,bathroom_label,started_on,completed_on,method,measured_label,duration_label,acceptance_criteria,summary,sort_order),lx_project_crew(name,role,photo_url,tilershub_verified,sort_order)';
+const inOrder = <T extends {sort_order:number}>(rows:T[]|null)=>[...(rows ?? [])].sort((a,b)=>a.sort_order-b.sort_order);
+export class ProjectsUnavailable extends Error {}
+
+async function readProjects(slug?:string): Promise<ProjectFull[]> {
+ let query = createServerSupabase().from('lx_projects').select(PROJECT_FIELDS).eq('published',true).neq('project_status','proposed');
+ if(slug) query = query.eq('slug',slug);
+ const {data,error} = await query.order('created_at',{ascending:false}).abortSignal(AbortSignal.timeout(8000));
+ if(error || !data) { console.error('Project read failed',error?.message); throw new ProjectsUnavailable('Projects are temporarily unavailable'); }
+ return (data as any[]).map(({lx_project_gallery,lx_project_specifications,lx_project_journey,lx_project_tests,lx_project_crew,...row})=>({
+  ...row,story:publicProjectStory(row.story),
+  gallery:inOrder(lx_project_gallery),specifications:inOrder(lx_project_specifications),journey:inOrder(lx_project_journey),tests:inOrder(lx_project_tests),crew:inOrder(lx_project_crew),
+ })) as ProjectFull[];
 }
-export async function getProjects(opts:{featured?:boolean;designId?:string}={}):Promise<LuxeProject[]>{
- return (await currentProjects()).filter(p=>p.published&&p.project_status!=='proposed'&&(!opts.featured||p.featured)&&(!opts.designId||p.design_id===opts.designId));
-}
-export async function getProjectGalleryImages():Promise<Map<string,string[]>>{
- return new Map((await currentProjects()).map(p=>[p.id,p.gallery.map(g=>g.image_url).filter(Boolean)]));
-}
-export class ProjectArchiveUnavailable extends Error {}
+
+/** Always current. Throws ProjectsUnavailable when the database cannot be read. */
+export const getProjects = async ():Promise<ProjectFull[]> => listed(await readProjects());
+// Acceptance-test records are reachable by direct link only, never listed.
+const listed = (rows:ProjectFull[]) => rows.filter(p=>!p.slug.startsWith('test-'));
 export async function getProjectBySlug(slug:string):Promise<ProjectFull|null>{
- const p=(await currentProjects()).find(p=>p.slug===slug&&p.published&&p.project_status!=='proposed');
- if(!p)return null;
- return {...p,story:publicProjectStory(p.story),duration_label:p.duration_label==='Complete bathroom renovation'?null:p.duration_label};
+ const p=(await readProjects(slug))[0];
+ return p ? {...p,duration_label:p.duration_label==='Complete bathroom renovation'?null:p.duration_label} : null;
+}
+/** For marketing pages: up to 60 seconds old, and empty rather than an error
+    when the database is unavailable, so the page itself still loads. */
+export async function getProjectsForMarketing():Promise<ProjectFull[]>{
+ const cache=(globalThis as any).caches?.default, key='https://luxehome.lk/__cache/projects-v1';
+ try {
+  const hit=await cache?.match(key); if(hit) return await hit.json();
+  const rows=await getProjects();
+  await cache?.put(key,new Response(JSON.stringify(rows),{headers:{'cache-control':'max-age=60','content-type':'application/json'}}));
+  return rows;
+ } catch { return []; }
 }
 export interface ShopFixture {
   id: string;
@@ -232,22 +259,15 @@ export interface ShopVariant {
   availability: 'in_stock' | 'made_to_order' | 'out_of_stock';
   active: boolean;
 }
-export interface ShopProjectProof {
-  slug: string;
-  title: string;
-  location: string | null;
-  after_image_url: string | null;
-}
 
 
 export async function getShopFixtures():Promise<ShopFixture[]>{
  return shop.map(p=>resolveShopPricing(p,allVariants.filter(v=>v.product_id===p.id&&v.active))) as ShopFixture[];
 }
-export async function getShopFixtureBySlug(slug:string):Promise<{product:ShopFixture;variants:ShopVariant[];usedInProjects:ShopProjectProof[]}|null>{
+export async function getShopFixtureBySlug(slug:string):Promise<{product:ShopFixture;variants:ShopVariant[]}|null>{
  const product=shop.find(p=>p.slug===slug);if(!product)return null;
  const variants=allVariants.filter(v=>v.product_id===product.id&&v.active);
- const usedInProjects=projects.filter(p=>p.published&&p.project_status==='completed'&&p.after_image_url&&p.specifications.some(s=>s.catalog_item_id===product.id)).slice(0,6).map(({slug,title,location,after_image_url})=>({slug,title,location,after_image_url}));
- return {product:resolveShopPricing(product,variants) as ShopFixture,variants,usedInProjects};
+ return {product:resolveShopPricing(product,variants) as ShopFixture,variants};
 }
 export async function getTeam(opts:{permanentOnly?:boolean}={}):Promise<TeamMember[]>{
  return (catalogue.team as TeamMember[]).filter(m=>!opts.permanentOnly||m.permanent);

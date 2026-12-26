@@ -2,16 +2,16 @@
 /* Bathroom designs hub. Targets "bathroom designs / ideas" searches in Sri
    Lanka. It deliberately does NOT target "bathroom renovation": the homepage
    ranks for that term and must not compete with another page for it. */
-export const prerender = true;
+export const prerender = false;
 import LuxeLayout from '../layouts/LuxeLayout.astro';
-import { getProjects } from '../lib/luxe';
+import { getProjectsForMarketing } from '../lib/luxe';
 import { getPublishedPosts } from '../lib/luxe-blog';
 import { imageUrl } from '../lib/luxe-config';
 import { breadcrumbSchema, faqSchema } from '../lib/seo';
 
-const [projects, posts] = await Promise.all([getProjects(), getPublishedPosts()]);
+const [projects, posts] = await Promise.all([getProjectsForMarketing(), getPublishedPosts()]);
 const realBathrooms = projects
-  .filter((p) => p.published && p.after_image_url && (p.project_status === 'completed' || p.project_status === 'in_progress'))
+  .filter((p) => p.published && p.after_image_url && p.project_status === 'completed')
   .slice(0, 6);
 
 const concepts = [

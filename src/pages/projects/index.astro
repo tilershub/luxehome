@@ -3,10 +3,11 @@ export const prerender = false;
 Astro.response.headers.set('Cache-Control', 'no-store');
 import LuxeLayout from '../../layouts/LuxeLayout.astro';
 import ProjectCard from '../../components/luxe/ProjectCard.astro';
-import { getProjects } from '../../lib/luxe';
+import { getProjects, type LuxeProject } from '../../lib/luxe';
 import { waLink, imageUrl } from '../../lib/luxe-config';
 
-const projects = (await getProjects()).filter((project) => project.published);
+let projects: LuxeProject[] = [], unavailable = false;
+try { projects = await getProjects(); } catch { unavailable = true; Astro.response.status = 503; Astro.response.headers.set('Retry-After', '60'); }
 const portfolioOrder = [
   'nawala-complete-bathroom-renovation',
   'avissawella-bathroom-renovation',
@@ -59,7 +60,7 @@ const photoCover = completed.find((project) => project.after_image_url)?.after_i
       </div>
     ) : (
       <div class="pj-empty lxr">
-        <p>Project stories are being prepared using verified handover and site records.</p>
+        <p>{unavailable ? 'Our projects could not be loaded just now. Please try again in a minute.' : 'Project stories are being prepared using verified handover and site records.'}</p>
         <a href="/book-site-inspection" class="lx-btn-wa">Discuss my bathroom</a>
       </div>
     )}

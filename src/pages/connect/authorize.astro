@@ -1,0 +1,85 @@
+---
+/* The founder approves the ChatGPT connection here. Sign-in uses the existing
+   admin email link; the server checks the owner role before issuing anything. */
+export const prerender = false;
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('X-Frame-Options', 'DENY');
+Astro.response.headers.set('Content-Security-Policy', "frame-ancestors 'none'");
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
+import LuxeLayout from '../../layouts/LuxeLayout.astro';
+---
+<LuxeLayout title="Connect ChatGPT | LUXEhome" description="Approve the private connection between ChatGPT and LUXEhome." noindex bare>
+  <main class="cx">
+    <div class="cx-card" id="cx" aria-live="polite">
+      <p class="lx-eyebrow">LUXEhome Business OS</p>
+      <h1 id="cx-title">Checking this request…</h1>
+      <p id="cx-text"></p>
+      <form id="cx-login" hidden>
+        <label for="cx-email">Owner email</label>
+        <input id="cx-email" type="email" autocomplete="email" required />
+        <button type="submit">Email me a sign-in link</button>
+      </form>
+      <div id="cx-consent" hidden>
+        <ul>
+          <li>Read and update customers, projects, finance and other business records</li>
+          <li>Store photographs and documents privately</li>
+          <li>Publish to luxehome.lk after you approve each item</li>
+        </ul>
+        <p class="cx-who">Signed in as <strong id="cx-user"></strong>. You will return to <strong id="cx-host"></strong>.</p>
+        <button type="button" id="cx-allow">Allow ChatGPT</button>
+        <button type="button" id="cx-deny" class="cx-quiet">Cancel</button>
+      </div>
+      <button type="button" id="cx-switch" class="cx-quiet" hidden>Use another account</button>
+    </div>
+  </main>
+</LuxeLayout>
+<script>
+  import { createClient } from '@supabase/supabase-js';
+  import { LUXE_SUPABASE_KEY, LUXE_SUPABASE_URL } from '../../lib/luxe-supabase';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const say = (title: string, text = '') => { $('cx-title').textContent = title; $('cx-text').textContent = text; };
+  const PENDING = 'luxe-connect';
+  const sb = createClient(LUXE_SUPABASE_URL, LUXE_SUPABASE_KEY);
+  const query = new URLSearchParams(location.search);
+  const fields = ['client_id', 'redirect_uri', 'response_type', 'code_challenge', 'code_challenge_method', 'state', 'resource', 'scope'];
+  const request = Object.fromEntries(fields.filter((f) => query.has(f)).map((f) => [f, query.get(f)!]));
+  const fromChatGPT = (url = '') => { try { return new URL(url).origin === 'https://chatgpt.com'; } catch { return false; } };
+
+  async function decide(decision: 'allow' | 'deny', token: string) {
+    $('cx-consent').hidden = true; say('One moment…');
+    const r = await fetch('/api/oauth/approve', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify({ ...request, decision }) }).catch(() => null);
+    const body = await r?.json().catch(() => null);
+    if (r?.ok && fromChatGPT(body?.redirect)) { say('Returning to ChatGPT…'); location.assign(body.redirect); return; }
+    say('The connection was not made.', body?.error ?? 'Please start again from ChatGPT.');
+    $('cx-switch').hidden = r?.status !== 403;
+  }
+  async function start() {
+    if (!fromChatGPT(request.client_id) || !fromChatGPT(request.redirect_uri)) return say('Start from ChatGPT.', 'This page opens when you connect LUXEhome inside ChatGPT. There is nothing to approve here.');
+    const { data: { user } } = await sb.auth.getUser();
+    const token = (await sb.auth.getSession()).data.session?.access_token;
+    if (user?.email && token) {
+      localStorage.removeItem(PENDING);
+      say('Allow ChatGPT to run LUXEhome?', 'Only continue if you started this from your own ChatGPT account. ChatGPT will be able to:');
+      $('cx-user').textContent = user.email; $('cx-host').textContent = new URL(request.redirect_uri).host;
+      $('cx-consent').hidden = false; $('cx-switch').hidden = false;
+      $('cx-allow').onclick = () => decide('allow', token); $('cx-deny').onclick = () => decide('deny', token);
+      return;
+    }
+    say('Sign in to continue.', 'We will email a one-time link. Open it in this same browser and you will come back to this step.');
+    $('cx-login').hidden = false;
+  }
+  $('cx-switch').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+  $<HTMLFormElement>('cx-login').onsubmit = async (event) => {
+    event.preventDefault();
+    const button = $('cx-login').querySelector('button')!; button.disabled = true;
+    const email = $<HTMLInputElement>('cx-email').value.trim().toLowerCase();
+    localStorage.setItem(PENDING, JSON.stringify({ search: location.search, at: Date.now() }));
+    const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + '/admin/', shouldCreateUser: false } });
+    button.disabled = false;
+    $('cx-text').textContent = error ? `The link could not be sent: ${error.message}` : `Check ${email} and open the link in this browser.`;
+  };
+  start();
+</script>
+<style>
+  .cx{min-height:80vh;display:grid;place-items:center;padding:24px 16px}.cx-card{width:min(480px,100%);background:#fff;border:1px solid var(--cream-deep);border-radius:14px;padding:clamp(24px,6vw,38px)}.cx h1{font-size:clamp(1.9rem,6vw,2.5rem);line-height:1.1;margin:.6rem 0 .8rem}.cx p{line-height:1.6}.cx ul{margin:1rem 0;padding-left:1.1rem;line-height:1.6}.cx li{margin-bottom:.4rem}.cx-who{font-size:.92rem;margin-bottom:1rem;overflow-wrap:anywhere}.cx label{display:block;margin-top:1rem;font-weight:600}.cx input{width:100%;padding:13px;margin-top:6px;border:1px solid #8a9a84;border-radius:7px;font:inherit}.cx button{width:100%;min-height:48px;margin-top:12px;border:0;border-radius:7px;background:var(--sage-deep);color:#fff;font:600 1rem var(--lx-sans);cursor:pointer}.cx button:disabled{opacity:.6}.cx .cx-quiet{background:transparent;color:var(--ink);border:1px solid #b8bdb5}.cx [hidden]{display:none}
+</style>

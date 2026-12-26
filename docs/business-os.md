@@ -1,0 +1,57 @@
+# LUXEhome Business OS
+
+ChatGPT → `https://luxehome.lk/api/mcp` → Edge Function `bathspace-os` → private schema `business_os` → approved items only → `lx_project*` tables → live website.
+
+## Connect ChatGPT (once)
+
+Use a computer browser, not the ChatGPT phone app, because the sign-in link must open in the same browser.
+
+1. Open `https://chatgpt.com/plugins`, press **+**, then **Add custom MCP server**.
+2. Name: `LUXEhome`. Address: `https://luxehome.lk/api/mcp`. Authentication: OAuth. Accept the risk notice.
+3. Press Connect. Enter the owner email, open the emailed link in the same browser, then press **Allow ChatGPT**.
+4. Open the LUXEhome Project, turn on LUXEhome for the chat, and say "Show my dashboard".
+
+OpenAI documents custom servers for ChatGPT Business and Enterprise/Edu, added by a workspace owner or admin. It does not clearly confirm Plus or Pro. If **Add custom MCP server** is missing, the plan does not offer it. ChatGPT may ask for confirmation before it saves something.
+Reference: https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-apps-in-chatgpt
+
+## Photographs
+
+- Attach photos in the chat and say which project, bathroom and stage they belong to. ChatGPT passes each file to `upload_photos`.
+- If ChatGPT cannot pass the file, ask for "an upload link". It opens a private page for 60 minutes where photos can be added from the phone.
+- JPEG, PNG and WebP get web copies automatically. HEIC and AVIF originals are kept, but need a JPEG copy before publishing.
+- Originals stay private. Published copies are WebP at three sizes with camera and location data removed.
+- Videos are not hosted. Use a YouTube link.
+
+## Publishing
+
+Nothing becomes public by itself. ChatGPT shows the exact text or photo, the founder says yes, `publish_to_website` runs, then `verify_publication` reads the live page. No deploy is needed. Project pages are always current; the homepage and other marketing pages follow within 60 seconds. A removed photo can remain in caches for up to five minutes.
+
+## Rules enforced in the database
+
+- Starting a test is `in_progress`. `passed` needs a completion date, a result and a responsible person. A retest after a failure is a new record.
+- Client-receipt and site-visit allocations are plans. `record_allocation_transfer` records an actual transfer.
+- Transactions are corrected with a reason, never deleted. Repeating the same request returns the first result.
+- Text containing a private name listed on a project is refused for publication.
+
+## Backup and recovery
+
+The Supabase free plan has no automatic backups. `backup_20261226` in the same database is a snapshot from before this upgrade; it does not protect against losing the project itself. Keep a copy elsewhere:
+
+    supabase db dump --linked -f schema.sql
+    supabase db dump --linked --data-only -s public,business_os,private -f data.sql
+
+These files contain customer and finance data. Store them privately, never in this public repository.
+
+## Rollback
+
+- Website: in Cloudflare, Workers → luxehome → Deployments → choose the previous version → Rollback. Or revert the commit on `main`.
+- Stop ChatGPT access at once: `update business_os.oauth_grants set revoked_at=now() where revoked_at is null;`
+- Database: the migrations only add columns, tables and functions, so the earlier website runs on the current database. Restore individual rows from `backup_20261226`.
+
+## Errors
+
+Failed tool calls return a short reference. Look it up in `business_os.audit_log` (action `error`), or in Supabase → Edge Functions → bathspace-os → Logs.
+
+## Migrations
+
+`20261226010000`, `20261226011000` (applied to production in five parts: `business_os_operations_1` to `_5`) and `20261226012000`. Local checks: `supabase/tests/business_os.test.sql`.

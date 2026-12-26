@@ -1,10 +1,11 @@
 /* Sitemap for public CMS-driven content. Retired design-collection routes
    redirect to real projects and must not be advertised to search engines. */
-export const prerender = true;
+// Rendered on request so published and unpublished projects are correct without a deploy.
+export const prerender = false;
 
 import type { APIRoute } from 'astro';
 import { getPublishedPosts } from '../lib/luxe-blog';
-import { getProjects, getShopFixtures, getProjectGalleryImages } from '../lib/luxe';
+import { getProjects, getShopFixtures, type ProjectFull } from '../lib/luxe';
 
 const SITE = 'https://luxehome.lk';
 
@@ -25,12 +26,10 @@ const markdownImages = (markdown: string | null | undefined) =>
   [...(markdown ?? '').matchAll(/!\[[^\]]*\]\(([^)\s]+)/g)].map((m) => m[1]);
 
 export const GET: APIRoute = async () => {
-  const [posts, projects, products, gallery] = await Promise.all([
-    getPublishedPosts(),
-    getProjects(),
-    getShopFixtures(),
-    getProjectGalleryImages(),
-  ]);
+  let projects: ProjectFull[];
+  // Never publish a sitemap that silently drops every project.
+  try { projects = await getProjects(); } catch { return new Response('Temporarily unavailable', { status: 503, headers: { 'Retry-After': '120', 'Cache-Control': 'no-store' } }); }
+  const [posts, products] = await Promise.all([getPublishedPosts(), getShopFixtures()]);
 
 
   // The regular Astro sitemap already owns fixed routes. This sitemap lists
@@ -40,11 +39,12 @@ export const GET: APIRoute = async () => {
       .filter((project) => project.published && (project.project_status === 'completed' || project.project_status === 'in_progress'))
       .map((project) => ({
         path: `/projects/${project.slug}`,
+        lastmod: project.updated_at,
         images: [
           project.after_image_url,
           project.before_image_url,
-          ...((project as { before_image_urls?: string[] | null }).before_image_urls ?? []),
-          ...(gallery.get(project.id) ?? []),
+          ...(project.before_image_urls ?? []),
+          ...project.gallery.map((photo) => photo.image_url),
         ],
       })),
     ...posts

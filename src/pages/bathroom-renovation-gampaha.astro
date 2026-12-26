@@ -1,13 +1,13 @@
 ---
-export const prerender = true;
+export const prerender = false;
 import RenovationFAQ from '../components/luxe/RenovationFAQ.astro';
 import { RENOVATION_SCOPE_FAQ } from '../lib/luxe-pages';
 import LuxeLayout from '../layouts/LuxeLayout.astro';
 import RenovationLead from '../components/luxe/RenovationLead.astro';
-import { getProjects } from '../lib/luxe';
+import { getProjectsForMarketing } from '../lib/luxe';
 import { PROJECT_INITIATION, waLink } from '../lib/luxe-config';
 
-const proof = (await getProjects()).find(project =>
+const proof = (await getProjectsForMarketing()).find(project =>
   project.published && project.slug === 'nawala-complete-bathroom-renovation'
   && (project.project_status ?? 'completed') === 'completed'
 );

@@ -1,23 +1,26 @@
 ---
-export const prerender = true;
+/* Rendered on request so project proof follows the live records. */
+export const prerender = false;
 import LuxeLayout from '../layouts/LuxeLayout.astro';
 import RenovationFAQ from '../components/luxe/RenovationFAQ.astro';
 import ProjectCard from '../components/luxe/ProjectCard.astro';
-import { getProjects } from '../lib/luxe';
+import { getProjectsForMarketing } from '../lib/luxe';
 import { RENOVATION_SCOPE_FAQ, PROJECT_INITIATION_FAQ, SCOPE_GUIDE_URL } from '../lib/luxe-pages';
 import { PROJECT_INITIATION, WARRANTY_SCHEDULE, waLink } from '../lib/luxe-config';
 import { renovationServiceSchema, siteVisitServiceSchema, jsonLd } from '../lib/seo';
 
-const projects = await getProjects();
+const projects = await getProjectsForMarketing();
 const completedProjects=projects.filter(p=>p.published && p.project_status==='completed');
 const preferred=['nawala-complete-bathroom-renovation','avissawella-bathroom-renovation','matugama-bathroom-renovation'];
 const featuredProjects=preferred.map(slug=>completedProjects.find(p=>p.slug===slug&&p.after_image_url)).filter((p):p is NonNullable<typeof p>=>Boolean(p));
-const currentProject=projects.find(p=>p.published&&p.project_status==='in_progress'&&p.slug==='naiwala-five-bathroom-construction');
+const currentProject=projects.find(p=>p.published&&p.project_status==='in_progress');
 const heroProject=featuredProjects.find(p=>p.slug==='nawala-complete-bathroom-renovation');
 const otherFeatured=featuredProjects.filter(p=>p.slug!==heroProject?.slug);
 const heroSrc=heroProject?.after_image_url || '/images/bathroom-tour/cover-1024.webp';
 let heroOrigin: string | undefined;
 try { const u=new URL(heroSrc,Astro.site); if(u.protocol==='https:' && u.origin!==Astro.site?.origin) heroOrigin=u.origin; } catch { /* Keep the image itself as the fallback. */ }
+const latestUpdate=currentProject?.journey.filter(j=>j.entry_date).at(-1);
+const returningClient=completedProjects.some(p=>p.slug==='gampaha-returning-client-two-bathrooms');
 const colomboProof=projects.find(p=>p.published && p.slug.includes('union-place'));
 const steps = [
   ['01','Understand the existing bathroom','Discuss your needs, assess the space, measure and prepare the layout and quotation.'],
@@ -73,7 +76,7 @@ const consult = waLink('Hi BathSpace, I would like to discuss my bathroom renova
     {otherFeatured.length>0 && <div class="project-grid">{otherFeatured.map(project=><ProjectCard project={project}/>)}</div>}
     <p class="note">Original project records and photographs. Actual investment shown where documented.</p>
     <a class="text-link" href="/projects" data-funnel="explore_projects">Explore all {completedProjects.length} completed project stories →</a>
-    <div class="proof-strip"><div><strong>Returning homeowner</strong><p>Our Gampaha client commissioned a second bathroom after the first was completed. Both are now complete.</p><a href="/projects/gampaha-returning-client-two-bathrooms">Read the returning-client story →</a></div>{currentProject && <div><strong>On site now · Naiwala</strong><p>Five new bathrooms at Seelawihara Foundation. PPR plumbing and civil work completed; pressure tests passed for all five bathrooms.</p><a href={'/projects/'+currentProject.slug}>Follow current construction progress →</a></div>}</div>
+    <div class="proof-strip">{returningClient && <div><strong>Returning homeowner</strong><p>Our Gampaha client commissioned a second bathroom after the first was completed. Both are now complete.</p><a href="/projects/gampaha-returning-client-two-bathrooms">Read the returning-client story →</a></div>}{currentProject && <div><strong>On site now · {currentProject.title}</strong>{latestUpdate && <p>Latest site record{latestUpdate.date_label ? `, ${latestUpdate.date_label}` : ''}: {latestUpdate.note || latestUpdate.stage}</p>}<a href={'/projects/'+currentProject.slug}>Follow current construction progress →</a></div>}</div>
   </section>
   <section id="our-difference" class="tinted section">
     <div class="wrap"><p class="eyebrow">02 / Why BathSpace</p><h2>Not just a beautiful finish.<br/><em>A better-built bathroom.</em></h2><p class="intro">An outdated bathroom, recurring leaks, unclear quotations or the stress of managing separate trades? We plan the complete room, including what will be hidden behind the tiles.</p>

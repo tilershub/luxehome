@@ -1,0 +1,73 @@
+---
+/* Phone upload page. The one-hour key is in the part of the link after "#",
+   which browsers never send to servers or other sites. */
+export const prerender = false;
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('X-Frame-Options', 'DENY');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
+import LuxeLayout from '../layouts/LuxeLayout.astro';
+---
+<LuxeLayout title="Add project files | LUXEhome" description="Private upload page." noindex bare>
+  <main class="up">
+    <p class="lx-eyebrow">LUXEhome · Private upload</p>
+    <h1 id="up-title">Checking your link…</h1>
+    <p id="up-text"></p>
+    <form id="up-form" hidden>
+      <label class="up-pick" for="up-files"><strong id="up-pick">Choose photos</strong><span id="up-hint"></span></label>
+      <input id="up-files" type="file" />
+      <ul id="up-list"></ul>
+      <button type="submit" id="up-send" disabled>Upload</button>
+    </form>
+    <p id="up-done" role="status"></p>
+  </main>
+</LuxeLayout>
+<script>
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const key = location.hash.slice(1), headers = { 'x-upload-token': key };
+  const input = $<HTMLInputElement>('up-files'), list = $('up-list'), send = $<HTMLButtonElement>('up-send');
+  type Row = { file: File; caption: HTMLInputElement; state: HTMLElement; done: boolean };
+  let rows: Row[] = [], photo = true, busy = false;
+  const say = (title: string, text = '') => { $('up-title').textContent = title; $('up-text').textContent = text; };
+
+  async function start() {
+    const r = key ? await fetch('/api/upload', { headers }).catch(() => null) : null, link = await r?.json().catch(() => null);
+    if (!r?.ok) return say('This link is not working.', link?.error ?? 'Ask ChatGPT for a new upload link.');
+    photo = link.purpose !== 'document';
+    say(photo ? 'Add project photos' : 'Add a document', [link.project, link.bathroom, link.stage].filter(Boolean).join(' · '));
+    input.multiple = photo; input.accept = photo ? 'image/jpeg,image/png,image/webp' : 'application/pdf,image/jpeg,image/png,.docx,.xlsx';
+    $('up-pick').textContent = photo ? 'Choose photos' : 'Choose a document';
+    $('up-hint').textContent = photo ? 'JPEG, PNG or WebP, up to 25 MB each' : 'PDF, Word, Excel or image, up to 25 MB';
+    $('up-form').hidden = false;
+  }
+  input.onchange = () => {
+    rows = []; list.replaceChildren(); $('up-done').textContent = '';
+    [...(input.files ?? [])].forEach((file, i) => {
+      const li = document.createElement('li'), info = document.createElement('div'), name = document.createElement('span'), state = document.createElement('small'), caption = document.createElement('input');
+      name.textContent = file.name; state.textContent = file.size > 25 * 1024 * 1024 ? 'Too large (25 MB limit)' : 'Ready';
+      if (photo) { const img = document.createElement('img'); img.alt = ''; img.src = URL.createObjectURL(file); img.onload = () => URL.revokeObjectURL(img.src); li.append(img); }
+      caption.maxLength = 500; caption.placeholder = 'What does this show? (optional)'; caption.setAttribute('aria-label', `Caption for photo ${i + 1}`);
+      info.append(name, ...(photo ? [caption] : []), state); li.append(info); list.append(li);
+      rows.push({ file, caption, state, done: file.size > 25 * 1024 * 1024 });
+    });
+    send.disabled = rows.every((row) => row.done);
+  };
+  $<HTMLFormElement>('up-form').onsubmit = async (event) => {
+    event.preventDefault(); if (busy) return; busy = true; send.disabled = input.disabled = true;
+    let stored = 0, failed = 0;
+    for (const row of rows) {
+      if (row.done) continue;
+      row.state.textContent = 'Uploading…';
+      const form = new FormData(); form.append('file', row.file); form.append('caption', row.caption.value);
+      const r = await fetch('/api/upload', { method: 'POST', headers, body: form }).catch(() => null), body = await r?.json().catch(() => null);
+      row.done = Boolean(r?.ok && body?.ok);
+      if (row.done) stored++; else failed++;
+      row.state.textContent = row.done ? (body.duplicate ? 'Already stored earlier' : 'Stored privately') : `Not stored: ${body?.error ?? 'check your connection and try again.'}`;
+    }
+    busy = false; input.disabled = false; send.disabled = failed === 0; send.textContent = failed ? 'Try the failed files again' : 'Upload';
+    $('up-done').textContent = `${stored} stored${failed ? `, ${failed} not stored` : ''}. Nothing is on the website yet. Go back to ChatGPT to review and publish.`;
+  };
+  start();
+</script>
+<style>
+  .up{width:min(560px,calc(100% - 32px));margin:auto;padding:40px 0 60px}.up h1{font-size:clamp(2rem,8vw,2.8rem);line-height:1.1;margin:.5rem 0}.up-pick{display:grid;gap:4px;text-align:center;padding:26px 16px;margin-top:18px;border:2px dashed #8a9a84;border-radius:12px;background:#fff;cursor:pointer}.up-pick strong{font-size:1.15rem}#up-files{position:absolute;opacity:0;width:1px;height:1px}#up-form:has(#up-files:focus-visible) .up-pick{outline:3px solid var(--sage-deep)}.up :global(ul){list-style:none;padding:0;margin:14px 0;display:grid;gap:10px}.up :global(li){display:flex;gap:12px;background:#fff;border:1px solid var(--cream-deep);border-radius:10px;padding:10px}.up :global(li img){width:76px;height:76px;object-fit:cover;border-radius:6px}.up :global(li div){flex:1;min-width:0;display:grid;gap:5px}.up :global(li span){overflow-wrap:anywhere;font-size:.9rem}.up :global(li input){width:100%;padding:9px;border:1px solid #b8bdb5;border-radius:6px;font:16px var(--lx-sans)}.up button{width:100%;min-height:50px;border:0;border-radius:8px;background:var(--sage-deep);color:#fff;font:600 1rem var(--lx-sans);cursor:pointer}.up button:disabled{opacity:.5}#up-done{margin-top:14px;font-weight:500}
+</style>

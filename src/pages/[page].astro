@@ -4,7 +4,7 @@ import RenovationFAQ from '../components/luxe/RenovationFAQ.astro';
 import { RENOVATION_SCOPE_FAQ, SCOPE_GUIDE_URL } from '../lib/luxe-pages';
 import LuxeLayout from '../layouts/LuxeLayout.astro';
 import { PUBLIC_INFO_PAGES, type PublicInfoPage } from '../lib/luxe-pages';
-import { getProjects } from '../lib/luxe';
+import ProjectInvestments from '../components/luxe/ProjectInvestments.astro';
 import { SITE_VISIT_PRICE, waLink } from '../lib/luxe-config';
 import catalogue from '../data/public-catalogue.json';
 import { faqSchema, breadcrumbSchema, renovationServiceSchema, jsonLd } from '../lib/seo';
@@ -41,13 +41,12 @@ const schemaNodes: object[] = [breadcrumbSchema([{ name: 'Home', path: '/' }, { 
 if (page.slug === 'faq') schemaNodes.push(faqSchema(page.cards.map((card) => ({ q: card.title, a: card.copy }))));
 if (page.slug === 'pricing-guide' || page.slug === 'bathroom-renovation') schemaNodes.push(renovationServiceSchema);
 const pageSchema = jsonLd(...schemaNodes);
-const examples = page.slug === 'pricing-guide' ? (await getProjects()).filter(p => p.published && p.project_status === 'completed' && p.after_image_url && p.estimate_label).slice(0,4) : [];
 ---
 <LuxeLayout title={seoTitle} description={seoDescription} ogImage={storedPage?.og_image||undefined} ogImageAlt={page.title}>
   <script is:inline type="application/ld+json" set:html={pageSchema} slot="head"></script>
   <section class="info-hero"><p class="lx-eyebrow">{page.eyebrow}</p><h1>{page.title}</h1><p>{page.lead}</p><div class="actions"><a class="lx-btn-wa" href="/book-site-inspection">Discuss my bathroom</a><a class="lx-btn-ghost" href="/projects">See completed projects</a></div></section>
   <section class="info-section"><div class="info-grid">{page.cards.map((card) => <article><h2>{card.title}</h2><p>{card.copy}</p></article>)}</div></section>
-  {examples.length > 0 && <section class="info-section"><h2>Real projects. Recorded investments.</h2><p>These are historical project values, not current fixed-price offers. Compare the scope and finishes in each project story.</p><div class="info-grid">{examples.map(project=><article><h3>{project.title}</h3><p><strong>{project.estimate_label}</strong></p><p>{project.client_requirements}</p><a href={`/projects/${project.slug}`}>See scope, finishes &amp; project story →</a></article>)}</div></section>}
+  {page.slug === 'pricing-guide' && <ProjectInvestments server:defer />}
   <section class="info-cta"><div><p class="lx-eyebrow">Start with clarity</p><h2>Ready to discuss your home?</h2></div><a href={waLink(`Hi BathSpace! I am interested in ${page.title}`)} target="_blank" rel="noopener noreferrer">Talk on WhatsApp</a></section>
   {['pricing-guide','bathroom-renovation','how-it-works','materials-brands'].includes(page.slug) && <RenovationFAQ items={page.slug === 'materials-brands' ? RENOVATION_SCOPE_FAQ.slice(2,5) : RENOVATION_SCOPE_FAQ} />}
   {page.slug === 'faq' && <p class="info-section"><a href={SCOPE_GUIDE_URL}>Read what is included in an average LKR 1.5M bathroom renovation →</a></p>}

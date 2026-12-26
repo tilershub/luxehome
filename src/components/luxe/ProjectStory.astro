@@ -1,0 +1,714 @@
+---
+/* One project, built entirely from its approved public records. A section is
+   shown only when there is a record behind it. */
+import LuxeLayout from '../../layouts/LuxeLayout.astro';
+import VideoCard from './VideoCard.astro';
+import { youtubeEmbed, isYouTubeShort, type ProjectFull, type ProjectGalleryImage } from '../../lib/luxe';
+import { PROJECT_INITIATION, imageUrl, absoluteUrl, waLink } from '../../lib/luxe-config';
+import { breadcrumbSchema, jsonLd } from '../../lib/seo';
+import { TEST_NAMES, TEST_STATUS, plainDate, splitTimeline, layoutPlan } from '../../lib/project-presentation.mjs';
+
+interface Props { project: ProjectFull }
+const { project } = Astro.props;
+const ongoing = project.project_status === 'in_progress';
+const construction = project.slug.includes('construction');
+const where = project.location ? ` in ${project.location}` : '';
+const video = youtubeEmbed(project.video_url);
+const episode1 = youtubeEmbed(project.episode_1_url);
+const episode2 = youtubeEmbed(project.episode_2_url);
+const projectVideoCover = project.after_image_url || project.before_image_url;
+
+type Photo = Pick<ProjectGalleryImage, 'image_url' | 'caption' | 'stage' | 'taken_on' | 'bathroom_label' | 'variants' | 'width' | 'height'>;
+const known = new Map(project.gallery.map((photo) => [photo.image_url, photo]));
+const photo = (url: string): Photo => known.get(url) ?? { image_url: url, caption: null, stage: null, taken_on: null, bathroom_label: null, variants: {}, width: null, height: null };
+const unique = (urls: Array<string | null | undefined>) => [...new Set(urls.filter((u): u is string => Boolean(u)))];
+const ofKind = (...kinds: string[]) => project.gallery.filter((p) => kinds.includes(p.kind)).map((p) => p.image_url);
+const srcset = (p: Photo) => p.variants?.small ? [[p.variants.small, 480], [p.variants.medium, 960], [p.variants.large ?? p.image_url, 1600]].filter(([u]) => u).map(([u, w]) => `${u} ${w}w`).join(', ') : undefined;
+const caption = (p: Photo) => [p.caption, p.bathroom_label, plainDate(p.taken_on)].filter(Boolean).join(' · ');
+
+const beforePhotos = unique([project.before_image_url, ...(project.before_image_urls ?? []), ...ofKind('before', 'existing')]);
+const heroPhotos = unique([project.after_image_url, ...ofKind(...(ongoing ? ['finished', 'progress'] : ['finished']))]).filter((u) => !beforePhotos.includes(u));
+const inTimeline = new Set(project.journey.flatMap((j) => j.image_urls ?? []));
+const sitePhotos = ofKind('progress', 'evidence').filter((u) => !inTimeline.has(u) && !heroPhotos.includes(u));
+const layoutPhotos = unique([project.layout?.image_url, ...ofKind('layout')]);
+const compare = !ongoing && project.before_image_url && project.after_image_url ? { before: project.before_image_url, after: project.after_image_url } : null;
+const beforeExtra = beforePhotos.filter((u) => u !== compare?.before);
+
+const plan = layoutPlan(project.layout);
+const { early, shown, late } = splitTimeline(project.journey, ongoing);
+const tests = project.tests.filter((t) => t.status !== 'not_applicable');
+const facts = [
+  [ongoing ? 'Current stage' : 'Completed', project.completed_label],
+  ['Bathroom size', project.dimensions_label], ['Floor area', project.area_label],
+  [/day|week|month|20\d\d/i.test(project.duration_label ?? '') ? 'Duration' : 'Project', project.duration_label], ['Investment', project.estimate_label],
+].filter(([, value]) => value);
+const sections = [
+  [compare, 'before-after', 'Before & after'], [project.story || project.client_requirements, 'story', 'Story'], [project.layout, 'layout', 'Layout'],
+  [project.journey.length, 'timeline', 'Timeline'], [tests.length, 'tests', 'Tests'], [project.specifications.length, 'materials', 'Materials'],
+  [project.warranty_items.length, 'warranty', 'Warranty'],
+].filter(([show]) => show) as [unknown, string, string][];
+
+const conversation = waLink('Hi BathSpace, I saw your ' + project.title + ' project and would like to discuss my bathroom. My property is in: ');
+const inspectionHref = `/book-site-inspection?source_project=${encodeURIComponent(project.slug)}`;
+
+const path = `/projects/${project.slug}`;
+const schema = jsonLd(
+  breadcrumbSchema([{ name: 'Home', path: '/' }, { name: 'Projects', path: '/projects' }, { name: project.title, path }]),
+  {
+    '@type': 'CreativeWork', name: project.title, url: absoluteUrl(path), dateModified: project.updated_at,
+    ...(heroPhotos.length ? { image: heroPhotos.slice(0, 10).map(absoluteUrl) } : {}),
+    ...(project.location ? { locationCreated: { '@type': 'Place', name: `${project.location}, Sri Lanka` } } : {}),
+    creator: { '@type': 'Organization', name: 'BathSpace by LUXEhome', url: 'https://luxehome.lk' },
+  },
+);
+const primaryVideo = video || episode2 || episode1;
+const videoSchema = (primaryVideo && project.after_image_url) ? jsonLd({
+  '@type': 'VideoObject',
+  name: `${project.title} — ${ongoing ? 'renovation progress' : 'completed bathroom walkthrough'}`,
+  description: `A walkthrough of the ${ongoing ? 'ongoing' : 'completed'} ${project.title} bathroom by BathSpace by LUXEhome${project.location ? `, ${project.location}` : ''}.`,
+  thumbnailUrl: [absoluteUrl(project.after_image_url)],
+  uploadDate: project.created_at ?? undefined,
+  embedUrl: primaryVideo,
+  publisher: { '@type': 'Organization', name: 'BathSpace by LUXEhome', url: 'https://luxehome.lk' },
+  regionsAllowed: 'LK',
+}) : null;
+
+const hasReview = Boolean(project.review_text?.trim() && project.review_by?.trim());
+const reviewSchema = hasReview && project.rating ? jsonLd({
+  '@type': 'Review',
+  itemReviewed: {
+    '@type': 'LocalBusiness',
+    name: 'BathSpace by LUXEhome',
+    image: 'https://luxehome.lk/og-bathroom.jpg',
+  },
+  reviewRating: { '@type': 'Rating', ratingValue: project.rating, bestRating: 5 },
+  ...(project.review_by ? { author: { '@type': 'Person', name: project.review_by } } : {}),
+  ...(project.review_text ? { reviewBody: project.review_text } : {}),
+}) : null;
+const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Completed'} ${construction ? 'bathroom construction' : 'bathroom renovation'}${where}, Sri Lanka${project.estimate_label ? ` · ${project.estimate_label}` : ''}. See the recorded brief, timeline, tests, materials and photos.`;
+---
+
+<LuxeLayout
+  title={`${project.title} — BathSpace Project Story | LUXEhome`}
+  description={description}
+  noindex={project.slug.startsWith('test-')}
+  ogImage={project.after_image_url || undefined}
+  ogImageAlt={`${project.title} — ${ongoing ? 'work in progress' : 'completed BathSpace bathroom'}${where}`}
+>
+  <Fragment slot="head">
+    <script is:inline type="application/ld+json" set:html={schema}></script>
+    {reviewSchema && <script is:inline type="application/ld+json" set:html={reviewSchema}></script>}
+    {videoSchema && <script is:inline type="application/ld+json" set:html={videoSchema}></script>}
+  </Fragment>
+
+  <section class="ps-hero">
+    <p class="lx-eyebrow">{ongoing ? (construction ? 'Construction in progress' : 'Renovation in progress') : 'Completed BathSpace project'}</p>
+    <h1>{project.title}</h1>
+    <p class="ps-meta">{[project.location, project.project_ref].filter(Boolean).join(' · ')}</p>
+  </section>
+
+  {heroPhotos.length > 0 ? (
+    <section class="ps-gallery" aria-label={ongoing ? 'Site photographs' : 'Finished bathroom photographs'}>
+      <div class="ps-stage">
+        <div class="ps-track" id="ps-track" tabindex="0" role="group" aria-label="Photographs. Swipe, or use the left and right arrow keys.">
+          {heroPhotos.map((url, i) => { const p = photo(url); return (
+            <a class="ps-slide" href={url} data-zoom data-caption={caption(p)}>
+              <img src={url} srcset={srcset(p)} sizes="(max-width: 720px) 100vw, 1000px" width={p.width ?? 1200} height={p.height ?? 900}
+                alt={p.caption || `${project.title}, photo ${i + 1} of ${heroPhotos.length}`} loading={i === 0 ? 'eager' : 'lazy'} fetchpriority={i === 0 ? 'high' : 'auto'} decoding="async" />
+            </a>
+          ); })}
+        </div>
+        {heroPhotos.length > 1 && <>
+          <button type="button" class="ps-arrow ps-arrow--prev" data-prev aria-label="Previous photo">‹</button>
+          <button type="button" class="ps-arrow ps-arrow--next" data-next aria-label="Next photo">›</button>
+        </>}
+        <span class="ps-count" data-count>{heroPhotos.length > 1 ? `1 / ${heroPhotos.length}` : ''}</span>
+      </div>
+      {heroPhotos.length > 1 && (
+        <div class="ps-thumbs">
+          {heroPhotos.map((url, i) => { const p = photo(url); return <button type="button" data-thumb={i} aria-label={`Show photo ${i + 1}`} aria-current={i === 0 ? 'true' : undefined}><img src={p.variants?.small ?? url} alt="" width="120" height="90" loading="lazy" decoding="async" /></button>; })}
+        </div>
+      )}
+    </section>
+  ) : beforePhotos.length === 0 && (
+    <p class="ps-note">{ongoing ? 'Site photographs will appear here as they are approved.' : 'The original photographs of this project are not available here yet. The recorded details are below.'}</p>
+  )}
+
+  {facts.length > 0 && <dl class="ps-facts">{facts.map(([name, value]) => <div><dt>{name}</dt><dd>{value}</dd></div>)}</dl>}
+
+  {sections.length > 2 && <nav class="ps-nav" aria-label="On this page"><ul>{sections.map(([, id, name]) => <li><a href={`#${id}`}>{name}</a></li>)}</ul></nav>}
+
+  {compare && (
+    <section class="ps-section" id="before-after">
+      <h2>Before and after</h2>
+      <div class="ps-compare" style="--pos:50%">
+        <img src={compare.after} srcset={srcset(photo(compare.after))} sizes="(max-width: 940px) 100vw, 860px" alt={`${project.title} after the renovation`} width="1200" height="900" loading="lazy" decoding="async" />
+        <img class="ps-compare-before" src={compare.before} srcset={srcset(photo(compare.before))} sizes="(max-width: 940px) 100vw, 860px" alt={`${project.title} before the renovation`} width="1200" height="900" loading="lazy" decoding="async" />
+        <span class="ps-tag ps-tag--before" aria-hidden="true">Before</span><span class="ps-tag ps-tag--after" aria-hidden="true">After</span>
+        <span class="ps-compare-line" aria-hidden="true"><b>‹ ›</b></span>
+        <input type="range" min="0" max="100" value="50" aria-label="Slide to compare the bathroom before and after the renovation" />
+      </div>
+      <p class="ps-small">Drag to compare. The photographs may have been taken from different positions.</p>
+    </section>
+  )}
+  {beforeExtra.length > 0 && (
+    <section class="ps-section">
+      <h2>{compare ? 'More of the original bathroom' : 'Before the work'}</h2>
+      <div class="ps-photos">{beforeExtra.map((url) => <a href={url} data-zoom data-caption={caption(photo(url))}><img src={photo(url).variants?.medium ?? url} alt={photo(url).caption || `${project.title} before the work`} width="480" height="360" loading="lazy" decoding="async" /></a>)}</div>
+    </section>
+  )}
+
+  {(project.story || project.client_requirements) && (
+    <section class="ps-section" id="story">
+      <h2>{ongoing ? 'The project' : 'The story'}</h2>
+      {project.client_requirements && <div class="ps-brief"><h3>What the client asked for</h3>{project.client_requirements.split('\n\n').map((para) => <p>{para}</p>)}</div>}
+      {project.story && <div class="ps-story">{project.story.split('\n\n').map((para) => <p>{para}</p>)}</div>}
+      {(project.scope_items.length > 0 || project.exclusions.length > 0) && (
+        <details class="ps-more">
+          <summary>Scope of work</summary>
+          <div class="ps-scope">
+            {project.scope_items.length > 0 && <div><h3>BathSpace carried out</h3><ul>{project.scope_items.map((item) => <li>{item}</li>)}</ul></div>}
+            {project.exclusions.length > 0 && <div><h3>Not part of our scope</h3><ul>{project.exclusions.map((item) => <li>{item}</li>)}</ul></div>}
+          </div>
+        </details>
+      )}
+    </section>
+  )}
+  {(episode1 || episode2) && projectVideoCover && (
+    <section class="ps-section">
+      <h2 class="lxr">{ongoing ? 'Construction progress videos' : 'Old Space → 3D Design → Construction → Final Reveal'}</h2>
+      <div class="ps-video-cards">
+        {episode1 && (
+          <VideoCard
+            title={`${project.title} — Episode 01`}
+            embedUrl={episode1}
+            coverImage={imageUrl(project.before_image_url || projectVideoCover, 700)}
+            portrait={isYouTubeShort(project.episode_1_url)}
+            eyebrow="Old space to 3D design"
+            description="Tap to watch episode one in its original vertical format."
+          />
+        )}
+        {episode2 && (
+          <VideoCard
+            title={`${project.title} — Episode 02`}
+            embedUrl={episode2}
+            coverImage={imageUrl(project.after_image_url || projectVideoCover, 700)}
+            portrait={isYouTubeShort(project.episode_2_url)}
+            eyebrow="Completed bathroom tour"
+            description="Tap to watch the final reveal in its original vertical format."
+          />
+        )}
+      </div>
+    </section>
+  )}
+
+
+  {project.challenges.length > 0 && (
+    <section class="ps-section">
+      <h2>Challenges and solutions</h2>
+      <div class="ps-challenges">{project.challenges.map((c) => <article><h3>{c.challenge}</h3><p>{c.solution}</p></article>)}</div>
+    </section>
+  )}
+
+  {(project.layout || layoutPhotos.length > 0) && (
+    <section class="ps-section" id="layout">
+      <h2>Explore the layout</h2>
+      {project.layout && <div class:list={['ps-layout', { 'ps-layout--plain': !plan }]}>
+        {plan && (
+          <figure class="ps-plan">
+            <svg viewBox={plan.viewBox} role="img" aria-label={`Room outline to scale: ${plan.lengthLabel} by ${plan.widthLabel}`}>
+              <rect x="0" y="0" width={plan.length} height={plan.width} class="ps-room" vector-effect="non-scaling-stroke" />
+              {plan.zones.map((z) => <rect x={z.x} y={z.y} width={z.length} height={z.width} data-zone-shape={z.index} class="ps-zone" vector-effect="non-scaling-stroke" />)}
+              <text x={plan.length / 2} y={-plan.unit * .5} text-anchor="middle" font-size={plan.unit}>{plan.lengthLabel}</text>
+              <text x={plan.length + plan.unit * .5} y={plan.width / 2} dominant-baseline="middle" font-size={plan.unit}>{plan.widthLabel}</text>
+            </svg>
+            <figcaption>Room outline to scale. {project.layout.note}</figcaption>
+          </figure>
+        )}
+        {(project.layout.zones ?? []).length > 0 && <div class="ps-zones">{project.layout.zones!.map((z, i) => <details name="ps-zone" data-zone={i} open={i === 0}><summary>{z.name}</summary>{z.note && <p>{z.note}</p>}</details>)}</div>}
+      </div>}
+      {layoutPhotos.length > 0 && <div class="ps-photos">{layoutPhotos.map((url) => <a href={url} data-zoom data-caption={caption(photo(url))}><img src={photo(url).variants?.medium ?? url} alt={photo(url).caption || `${project.title} layout drawing`} width="480" height="360" loading="lazy" decoding="async" /></a>)}</div>}
+    </section>
+  )}
+
+  {project.journey.length > 0 && (
+    <section class="ps-section" id="timeline">
+      <h2>{ongoing ? 'Progress so far' : 'The journey'}</h2>
+      {[{ rows: early, name: `Show ${early.length} earlier entries` }, { rows: shown, name: '' }, { rows: late, name: `Show ${late.length} later entries` }].map(({ rows, name }) => rows.length > 0 && (() => {
+        const list = <ol class="ps-journey">{rows.map((j) => { const planned = /planned/i.test(j.stage); return (
+          <li data-entry={j.id} class:list={{ planned }}>
+            {(j.date_label || j.entry_date) && <time datetime={j.entry_date ?? undefined}>{j.date_label ?? plainDate(j.entry_date)}</time>}
+            <h3>{j.stage}{j.bathroom_label && <small> · {j.bathroom_label}</small>}</h3>
+            {j.note && <p>{j.note}</p>}
+            {(j.issue || j.fix) && <div class="ps-callout"><div class="ps-callout-title">What we found and how we handled it</div>{j.issue && <p><strong>Found:</strong> {j.issue}</p>}{j.fix && <p><strong>Solution:</strong> {j.fix}</p>}</div>}
+            {(j.image_urls ?? []).length > 0 && <div class="ps-photos ps-photos--small">{j.image_urls!.map((url, i) => { const p = photo(url); return <a href={url} data-zoom data-caption={caption(p) || j.stage}><img src={p.variants?.small ?? url} alt={p.caption || `${j.stage}, photo ${i + 1}`} width="240" height="180" loading="lazy" decoding="async" /></a>; })}</div>}
+          </li>
+        ); })}</ol>;
+        return name ? <details class="ps-more"><summary>{name}</summary>{list}</details> : list;
+      })())}
+    </section>
+  )}
+  {sitePhotos.length > 0 && (
+    <section class="ps-section">
+      <h2>Construction photographs</h2>
+      <div class="ps-photos">{sitePhotos.map((url) => { const p = photo(url); return <a href={url} data-zoom data-caption={caption(p)}><img src={p.variants?.medium ?? url} alt={p.caption || `${project.title}, ${p.stage ?? 'construction'}`} width="480" height="360" loading="lazy" decoding="async" />{(p.caption || p.stage) && <span>{p.caption || p.stage}</span>}</a>; })}</div>
+    </section>
+  )}
+
+  {tests.length > 0 && (
+    <section class="ps-section" id="tests">
+      <h2>Technical tests</h2>
+      <p class="ps-lead">A test is shown as passed only after its result has been confirmed.</p>
+      <div class="ps-tests">
+        {tests.map((t) => (
+          <article data-entry={t.id}>
+            <header><h3>{TEST_NAMES[t.test_type] ?? t.test_type.replaceAll('_', ' ')}{t.bathroom_label && <small> · {t.bathroom_label}</small>}</h3><span class={`ps-status ps-status--${t.status}`}>{TEST_STATUS[t.status]}</span></header>
+            {t.summary && <p>{t.summary}</p>}
+            <dl>{[['Started', plainDate(t.started_on)], ['Completed', plainDate(t.completed_on)], ['Method', t.method], ['Measured', t.measured_label], ['Duration', t.duration_label], ['Accepted when', t.acceptance_criteria]].filter(([, v]) => v).map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+          </article>
+        ))}
+      </div>
+    </section>
+  )}
+
+  <!-- Specification records: actual products, not a generic package promise. -->
+  {project.specifications.length > 0 && (
+    <section id="materials" class="ps-section ps-specifications" aria-labelledby="ps-spec-title">
+      <p class="lx-eyebrow lxr">{ongoing ? 'What is going into this project' : 'What went into this project'}</p>
+      <h2 class="lxr" id="ps-spec-title">Materials, fixtures &amp; finishes</h2>
+      <p class="ps-spec-intro lxr">
+        A record of the systems behind the walls and the finishes you can see.
+        Every project has its own selections and specifications.
+      </p>
+      {([
+        { key: 'finishes', title: 'Finishes, fixtures & fittings', summary: 'Tiles, bathware, brassware, lighting, vanity and other visible details' },
+        { key: 'construction', title: 'Construction & installation materials', summary: 'Plumbing, electrical, waterproofing, tile fixing and civil materials' },
+      ] as const).map((section) => {
+        const items = project.specifications.filter((item) => item.section === section.key);
+        return items.length > 0 && (
+          <details class="ps-spec-section" open={section.key === 'finishes'}>
+            <summary class="ps-spec-summary">
+              <span class="ps-spec-heading">
+                <strong>{section.title}</strong>
+                <small>{section.summary}</small>
+              </span>
+              <span class="ps-spec-toggle" aria-hidden="true">+</span>
+            </summary>
+            <div class="ps-spec-grid">
+              {items.map((item) => (
+                <article class="ps-spec-item">
+                  {(item.image_url || item.catalog_item?.image_url) && (
+                    <img class="ps-spec-photo" src={imageUrl(item.image_url || item.catalog_item?.image_url, 440)}
+                      alt={`${item.item_name} — product reference photograph`} loading="lazy" width="440" height="330" />
+                  )}
+                  <p class="ps-spec-category">{item.category}</p>
+                  <h3>{item.item_name}</h3>
+                  {(item.brand || item.model_code) && (
+                    <p class="ps-spec-brand">
+                      {[item.brand, item.model_code && `Model: ${item.model_code}`].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
+                  {item.specification && <p class="ps-spec-note">{item.specification}</p>}
+                  {item.catalog_item?.for_sale && Number(item.catalog_item.sale_price_lkr) > 0 && (
+                    <div class="ps-spec-sale">
+                      <span>Available finishes and current pricing</span>
+                      {item.catalog_item.slug
+                        ? <a href={`/shop/${item.catalog_item.slug}`}>See current product options & prices →</a>
+                        : item.catalog_item.sale_availability !== 'out_of_stock'
+                          ? <a href={waLink(`Hi BathSpace! I saw the ${item.item_name} in your ${project.title} renovation. Can I buy this fixture?`)} target="_blank" rel="noopener noreferrer">Enquire about this product →</a>
+                          : <small>Currently unavailable</small>}
+                    </div>
+                  )}
+                </article>
+              ))}
+            </div>
+          </details>
+        );
+      })}
+      <p class="ps-spec-disclaimer">{ongoing ? 'Materials shown are recorded for this project.' : 'Materials shown were used in this completed project.'} Current shop availability, variants and prices may differ from the original project contract and will be confirmed before an order is accepted.</p>
+    </section>
+  )}
+
+  <!-- Optional walkthrough video; photographs appear in the swipe gallery above. -->
+  {(video && projectVideoCover) && (
+    <section class="ps-section">
+      <h2 class="lxr">{ongoing ? 'Progress video' : 'Inside the build'}</h2>
+      {video && projectVideoCover && (
+        <div class="ps-video-cards ps-video-cards--single">
+          <VideoCard
+            title={`${project.title} — Project Walkthrough`}
+            embedUrl={video}
+            coverImage={imageUrl(projectVideoCover, 700)}
+            portrait={isYouTubeShort(project.video_url)}
+            eyebrow="Project walkthrough"
+            description="Tap to watch the vertical project walkthrough."
+          />
+        </div>
+      )}
+    </section>
+  )}
+
+
+  {project.warranty_items.length > 0 && (
+    <section class="ps-section" id="warranty">
+      <h2>Warranty for this project</h2>
+      <dl class="ps-warranty">{project.warranty_items.map((w) => <div><dt>{w.item}</dt><dd><strong>{w.period}</strong>{w.note && <> {w.note}</>}</dd></div>)}</dl>
+    </section>
+  )}
+
+  <!-- Crew -->
+  {project.crew.length > 0 && (
+    <section class="ps-section">
+      <p class="lx-eyebrow lxr">The people behind the work</p>
+      <h2 class="lxr">People behind this project</h2>
+      <p class="ps-crew-intro lxr">From design and site supervision to skilled trades, specialist suppliers and finishing partners—these are the people {ongoing ? 'working on' : 'who helped deliver'} this project.</p>
+      <div class="ps-crew lxr">
+        {project.crew.map((c) => (
+          <div class="ps-crew-card">
+            <div class="ps-crew-photo">
+              {c.photo_url
+                ? <img src={imageUrl(c.photo_url, 200, 200)} alt={c.name} loading="lazy" width="200" height="200" />
+                : <span>{c.name.charAt(0)}</span>}
+            </div>
+            <div>
+              <div class="ps-crew-name">{c.name}</div>
+              {c.role && <div class="ps-crew-role">{c.role}</div>}
+              {c.tilershub_verified && <div class="ps-verified">✓ Verified trade specialist</div>}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  )}
+
+  <!-- Review -->
+  {(hasReview || project.review_screenshot_url) && (
+    <section class="ps-section">
+      <h2 class="lxr">What our client said</h2>
+      <div class="ps-review lxr">
+        {project.rating && (
+          <div class="ps-stars" aria-label={`${project.rating} out of 5 stars`}>
+            {'★'.repeat(project.rating)}{'☆'.repeat(5 - project.rating)}
+          </div>
+        )}
+        {project.review_text && <blockquote>“{project.review_text}”</blockquote>}
+        {project.review_by && <cite>— {project.review_by}</cite>}
+        {project.review_screenshot_url && (
+          <figure class="ps-review-proof">
+            <img src={imageUrl(project.review_screenshot_url, 700)} alt={`Google review by ${project.review_by ?? 'the client'}`} loading="lazy" width="700" height="400" />
+            <figcaption>Screenshot of the client's Google review</figcaption>
+          </figure>
+        )}
+      </div>
+    </section>
+  )}
+
+  <section class="ps-closing">
+    <h2>Planning a bathroom like this?</h2>
+    <p>Start with a free phone or WhatsApp conversation. {PROJECT_INITIATION.copy} {PROJECT_INITIATION.design}</p>
+    <div class="ps-closing-btns">
+      <a href={conversation} class="lx-btn-wa" data-contact-placement="project_story" target="_blank" rel="noopener noreferrer">Discuss my bathroom on WhatsApp</a>
+      <a href={inspectionHref} class="lx-btn-ghost">Request a site visit</a>
+    </div>
+    <p class="ps-all"><a href="/projects">See all projects</a></p>
+  </section>
+
+  <dialog class="ps-viewer" id="ps-viewer" aria-label="Photo viewer">
+    <button type="button" class="ps-viewer-close" data-close aria-label="Close photo viewer">×</button>
+    <button type="button" class="ps-arrow ps-arrow--prev" data-back aria-label="Previous photo">‹</button>
+    <figure><img alt="" /><figcaption aria-live="polite"></figcaption></figure>
+    <button type="button" class="ps-arrow ps-arrow--next" data-forward aria-label="Next photo">›</button>
+  </dialog>
+</LuxeLayout>
+
+<script is:inline>
+(function () {
+  // Swipe gallery
+  var track = document.getElementById('ps-track');
+  if (track) {
+    var box = track.closest('.ps-gallery'), slides = track.children, thumbs = [...box.querySelectorAll('[data-thumb]')];
+    var prev = box.querySelector('[data-prev]'), next = box.querySelector('[data-next]'), count = box.querySelector('[data-count]'), now = 0, frame = 0;
+    var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var go = function (i) { i = Math.max(0, Math.min(slides.length - 1, i)); track.scrollTo({ left: slides[i].offsetLeft - slides[0].offsetLeft, behavior: still ? 'auto' : 'smooth' }); };
+    var update = function () {
+      now = Math.max(0, Math.min(slides.length - 1, Math.round(track.scrollLeft / (track.clientWidth || 1))));
+      thumbs.forEach(function (t, i) { if (i === now) t.setAttribute('aria-current', 'true'); else t.removeAttribute('aria-current'); });
+      if (slides.length > 1) { count.textContent = (now + 1) + ' / ' + slides.length; prev.disabled = now === 0; next.disabled = now === slides.length - 1; }
+    };
+    track.addEventListener('scroll', function () { cancelAnimationFrame(frame); frame = requestAnimationFrame(update); }, { passive: true });
+    track.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') { e.preventDefault(); go(now + 1); } if (e.key === 'ArrowLeft') { e.preventDefault(); go(now - 1); } });
+    thumbs.forEach(function (t, i) { t.addEventListener('click', function () { go(i); }); });
+    if (prev) { prev.addEventListener('click', function () { go(now - 1); }); next.addEventListener('click', function () { go(now + 1); }); }
+    update();
+  }
+  // Before and after
+  var compare = document.querySelector('.ps-compare');
+  if (compare) compare.querySelector('input').addEventListener('input', function () { compare.style.setProperty('--pos', this.value + '%'); });
+  // Layout zones
+  document.querySelectorAll('[data-zone]').forEach(function (zone) {
+    var shape = document.querySelector('[data-zone-shape="' + zone.dataset.zone + '"]'); if (!shape) return;
+    var mark = function () { shape.classList.toggle('is-on', zone.open); };
+    zone.addEventListener('toggle', mark); shape.addEventListener('click', function () { zone.open = true; }); mark();
+  });
+  // Full-screen viewer. Without JavaScript the links open the photo itself.
+  var viewer = document.getElementById('ps-viewer'), links = [...document.querySelectorAll('[data-zoom]')];
+  if (!viewer || !viewer.showModal || !links.length) return;
+  var img = viewer.querySelector('img'), text = viewer.querySelector('figcaption'), back = viewer.querySelector('[data-back]'), fwd = viewer.querySelector('[data-forward]'), at = 0, x0 = null;
+  var show = function (i) {
+    at = (i + links.length) % links.length; var link = links[at];
+    img.src = link.href; img.alt = link.querySelector('img').alt;
+    text.textContent = [link.dataset.caption, (at + 1) + ' of ' + links.length].filter(Boolean).join(' · ');
+  };
+  back.hidden = fwd.hidden = links.length < 2;
+  links.forEach(function (link, i) { link.addEventListener('click', function (e) { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); show(i); viewer.showModal(); document.documentElement.style.overflow = 'hidden'; }); });
+  back.addEventListener('click', function () { show(at - 1); }); fwd.addEventListener('click', function () { show(at + 1); });
+  viewer.querySelector('[data-close]').addEventListener('click', function () { viewer.close(); });
+  viewer.addEventListener('click', function (e) { if (e.target === viewer) viewer.close(); });
+  viewer.addEventListener('close', function () { document.documentElement.style.overflow = ''; img.removeAttribute('src'); links[at].focus({ preventScroll: true }); });
+  viewer.addEventListener('keydown', function (e) { if (links.length > 1 && e.key === 'ArrowRight') show(at + 1); if (links.length > 1 && e.key === 'ArrowLeft') show(at - 1); });
+  viewer.addEventListener('touchstart', function (e) { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
+  viewer.addEventListener('touchend', function (e) { if (x0 === null || links.length < 2) return; var d = e.changedTouches[0].clientX - x0; if (Math.abs(d) > 45) show(at + (d < 0 ? 1 : -1)); x0 = null; }, { passive: true });
+})();
+</script>
+
+<style>
+  .ps-hero { padding: clamp(2.5rem, 6vw, 4.5rem) clamp(1.2rem, 5vw, 4rem) 1.4rem; max-width: 1100px; margin: 0 auto; }
+  .ps-hero h1 { font-size: clamp(2.2rem, 5.5vw, 3.6rem); margin: .5rem 0 .6rem; }
+  .ps-meta { font-size: .92rem; color: color-mix(in srgb, var(--ink) 68%, transparent); }
+  .ps-meta a { color: var(--sage-deep); font-weight: 500; }
+  .ps-photo-note {
+    width: min(1020px, calc(100% - 2rem));
+    margin: 0 auto 1.5rem;
+    padding: 1.2rem 1.4rem;
+    border: 1px solid var(--cream-deep);
+    border-left: 3px solid var(--sage-deep);
+    border-radius: 8px;
+    background: #fff;
+  }
+  .ps-photo-note strong { display: block; font-weight: 600; }
+  .ps-photo-note p { margin-top: .3rem; font-size: .92rem; color: color-mix(in srgb, var(--ink) 72%, transparent); }
+
+  .ps-section { max-width: 900px; margin: 0 auto; padding: 2.2rem clamp(1.2rem, 5vw, 4rem); }
+  .ps-section h2 { font-size: clamp(1.7rem, 4vw, 2.3rem); margin-bottom: 1rem; }
+
+  .ps-story p { margin-bottom: 1rem; max-width: 65ch; color: color-mix(in srgb, var(--ink) 82%, transparent); }
+
+  /* Google review screenshot */
+  .ps-review-proof { max-width: 460px; margin: 1.4rem auto 0; }
+  .ps-review-proof img { width: 100%; height: auto; border: 1px solid var(--cream-deep); border-radius: 8px; }
+  .ps-review-proof figcaption { margin-top: .45rem; color: color-mix(in srgb, var(--ink) 72%, transparent); font-size: .82rem; letter-spacing: .07em; text-transform: uppercase; }
+
+  .ps-video-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 330px)); gap: 1.2rem; }
+  .ps-video-cards--single { grid-template-columns: minmax(0, 330px); margin-bottom: 1.4rem; }
+  @media (max-width: 700px) { .ps-video-cards { grid-template-columns: minmax(0, 300px); } }
+  /* Actual project specifications — responsive, readable without large tables */
+  .ps-specifications { max-width: 1100px; }
+  .ps-spec-intro { max-width: 65ch; color: color-mix(in srgb, var(--ink) 75%, transparent); margin-bottom: 1.1rem; }
+  .ps-spec-section {
+    border: 1px solid var(--cream-deep); border-radius: 10px;
+    overflow: hidden; background: #fff; margin: 0 0 .85rem;
+  }
+  .ps-spec-summary {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 1.15rem 1.25rem; cursor: pointer; list-style: none; gap: .9rem;
+  }
+  .ps-spec-summary::-webkit-details-marker { display: none; }
+  .ps-spec-heading { display: grid; gap: .2rem; }
+  .ps-spec-heading strong { font-family: var(--lx-serif); font-size: clamp(1.12rem, 2.2vw, 1.45rem); }
+  .ps-spec-heading small { font-size: .85rem; color: color-mix(in srgb, var(--ink) 68%, transparent); line-height: 1.45; }
+  .ps-spec-toggle {
+    border-radius: 50%; background: var(--sage-mist); color: var(--sage-deep);
+    flex: 0 0 32px; width: 32px; height: 32px; display: grid; place-items: center;
+    font-size: 1.25rem; font-weight: 500;
+  }
+  .ps-spec-section[open] .ps-spec-toggle { transform: rotate(45deg); }
+  .ps-spec-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--cream-deep); }
+  .ps-spec-item { padding: 1.2rem 1.3rem; min-width: 0; border-bottom: 1px solid var(--cream-deep); }
+  .ps-spec-item:nth-child(odd) { border-right: 1px solid var(--cream-deep); }
+  .ps-spec-item:last-child, .ps-spec-item:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
+  .ps-spec-category { color: var(--sage-deep); font-size: .69rem; font-weight: 650; letter-spacing: .1em; text-transform: uppercase; margin-bottom: .4rem; }
+  .ps-spec-item h3 { font-family: var(--lx-serif); font-size: 1.15rem; line-height: 1.35; margin: 0 0 .35rem; }
+  .ps-spec-brand { font-size: .92rem; font-weight: 600; margin-bottom: .25rem; }
+  .ps-spec-note { font-size: .85rem; line-height: 1.55; color: color-mix(in srgb, var(--ink) 72%, transparent); }
+  .ps-spec-disclaimer { font-size: .81rem; max-width: 75ch; line-height: 1.55; margin-top: .85rem; color: color-mix(in srgb, var(--ink) 70%, transparent); }
+  @media (max-width: 720px) {
+    .ps-spec-summary { padding: .95rem 1rem; }
+    .ps-spec-grid { grid-template-columns: 1fr; }
+    .ps-spec-item { padding: 1rem; }
+    .ps-spec-item:nth-child(odd) { border-right: 0; }
+    .ps-spec-item:nth-last-child(2):nth-child(odd) { border-bottom: 1px solid var(--cream-deep); }
+    .ps-spec-item:last-child { border-bottom: 0; }
+  }
+
+  /* Signature transparency callout */
+  .ps-callout {
+    margin-top: .9rem;
+    border: 1px solid var(--gold);
+    border-left-width: 4px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--gold-soft) 22%, #fff);
+    padding: 1rem 1.2rem;
+    max-width: 58ch;
+  }
+  .ps-callout-title {
+    font-size: .82rem;
+    font-weight: 600;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: .5rem;
+  }
+  .ps-callout p { font-size: .9rem; margin-bottom: .4rem; color: color-mix(in srgb, var(--ink) 85%, transparent); }
+  .ps-callout p:last-child { margin-bottom: 0; }
+  .ps-callout strong { font-weight: 600; color: var(--ink); }
+
+  .ps-spec-sale { display: grid; gap: .35rem; border-top: 1px solid var(--cream-deep); margin-top: .8rem; padding-top: .65rem; font-size: .83rem; }
+  .ps-spec-sale span { font-weight: 600; color: var(--ink); }
+  .ps-spec-sale a { color: var(--sage-deep); font-weight: 650; text-decoration: underline; text-underline-offset: 2px; }
+  .ps-spec-sale small { font-size: .78rem; color: color-mix(in srgb,var(--ink) 68%,transparent); }
+  .ps-crew-intro { max-width: 65ch; line-height: 1.6; color: color-mix(in srgb,var(--ink) 74%,transparent); margin-bottom: 1.5rem; }
+
+  /* Crew */
+  .ps-crew { display: flex; flex-wrap: wrap; gap: 1rem; }
+  .ps-crew-card {
+    display: flex; align-items: center; gap: .9rem; min-width: min(100%,250px); max-width: 100%;
+    background: #fff; border: 1px solid var(--cream-deep); border-radius: 12px;
+    padding: .7rem 1rem .7rem .7rem; flex: 1 1 265px;
+  }
+  .ps-crew-photo {
+    width: 52px; height: 52px; border-radius: 50%; overflow: hidden;
+    background: var(--sage-mist); display: flex; align-items: center; justify-content: center;
+    font-family: var(--lx-serif); font-size: 1.3rem; color: var(--sage-deep);
+    flex-shrink: 0;
+  }
+  .ps-crew-photo img { width: 100%; height: 100%; object-fit: cover; }
+  .ps-crew-name { font-weight: 500; font-size: .95rem; }
+  .ps-crew-role { font-size: .86rem; color: color-mix(in srgb, var(--ink) 74%, transparent); }
+  .ps-verified { font-size: .8rem; font-weight: 600; color: var(--sage-deep); letter-spacing: .03em; }
+
+  /* Review */
+  .ps-review { text-align: center; background: #fff; border: 1px solid var(--cream-deep); border-radius: 8px; padding: 2.2rem 1.6rem; }
+  .ps-stars { color: var(--gold); font-size: 1.4rem; letter-spacing: .2em; margin-bottom: .8rem; }
+  .ps-review blockquote { font-family: var(--lx-serif); font-size: 1.35rem; font-style: italic; max-width: 46ch; margin: 0 auto .6rem; }
+  .ps-review cite { font-style: normal; font-size: .92rem; color: color-mix(in srgb, var(--ink) 76%, transparent); }
+
+  /* Closing */
+  .ps-closing { text-align: center; background: var(--sage-mist); margin-top: 3rem; padding: 3.5rem clamp(1.2rem, 5vw, 4rem); }
+  .ps-closing h2 { font-size: clamp(1.8rem, 4.5vw, 2.6rem); margin-bottom: .5rem; }
+  .ps-closing p { max-width: 46ch; margin: 0 auto 1.5rem; color: color-mix(in srgb, var(--ink) 75%, transparent); }
+  .ps-closing-btns { display: flex; gap: .9rem; justify-content: center; flex-wrap: wrap; }
+  .ps-closing small { display: block; margin-top: .8rem; color: color-mix(in srgb, var(--ink) 70%, transparent); font-size: .82rem; }
+
+  @media (max-width: 720px) {
+    .ps-hero { padding: 2.2rem 1rem 1.1rem; }
+    .ps-section { padding-left: 1rem; padding-right: 1rem; }
+    .ps-review-proof { width: 100%; max-width: none; }
+  }
+  @media (max-width: 480px) {
+    .ps-closing-btns { flex-direction: column; align-items: stretch; }
+  }
+
+  h2, h3 { text-wrap: balance; }
+  .ps-section { scroll-margin-top: 130px; }
+  .ps-lead, .ps-small, .ps-note { color: color-mix(in srgb, var(--ink) 74%, transparent); max-width: 65ch; }
+  .ps-small { font-size: .88rem; margin-top: .7rem; }
+  .ps-lead { margin: -.3rem 0 1.2rem; }
+  .ps-note { margin: 0 auto 1.4rem; padding: 1.1rem 1.3rem; width: min(900px, calc(100% - 2rem)); max-width: none; background: #fff; border: 1px solid var(--cream-deep); border-radius: 8px; }
+
+  .ps-gallery { max-width: 1100px; margin: 0 auto 1.4rem; padding: 0 clamp(0rem, 4vw, 3rem); }
+  .ps-stage { position: relative; }
+  .ps-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; background: var(--sage-mist); border-radius: 12px; }
+  .ps-track::-webkit-scrollbar { display: none; }
+  .ps-slide { flex: 0 0 100%; aspect-ratio: 3 / 2; scroll-snap-align: start; scroll-snap-stop: always; cursor: zoom-in; }
+  .ps-slide img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .ps-arrow { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: 46px; height: 46px; border: 0; border-radius: 50%; background: rgba(255,255,255,.94); color: var(--ink); box-shadow: 0 2px 15px rgba(0,0,0,.16); display: grid; place-items: center; cursor: pointer; font-size: 1.7rem; line-height: 1; }
+  .ps-arrow[hidden] { display: none; }
+  .ps-arrow--prev { left: 12px; } .ps-arrow--next { right: 12px; }
+  .ps-arrow:disabled { opacity: .35; cursor: default; }
+  .ps-count { position: absolute; right: 12px; bottom: 12px; padding: .2rem .65rem; border-radius: 99px; background: rgba(43,50,42,.8); color: #fff; font-size: .84rem; font-variant-numeric: tabular-nums; }
+  .ps-count:empty { display: none; }
+  .ps-thumbs { display: flex; gap: 8px; overflow-x: auto; padding: 10px 2px 4px; }
+  .ps-thumbs button { flex: 0 0 84px; height: 62px; padding: 0; border: 2px solid transparent; border-radius: 7px; overflow: hidden; background: var(--sage-mist); cursor: pointer; }
+  .ps-thumbs button[aria-current] { border-color: var(--sage-deep); }
+  .ps-thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  .ps-facts { max-width: 900px; margin: 0 auto; padding: .4rem clamp(1rem, 5vw, 4rem) 1.2rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1rem 1.6rem; }
+  .ps-facts dt, .ps-tests dt { font-size: .84rem; color: var(--sage-deep); font-weight: 600; }
+  .ps-facts dd { font: 600 1.12rem/1.35 var(--lx-serif); }
+
+  .ps-nav { position: sticky; top: 62px; z-index: 20; background: color-mix(in srgb, var(--cream) 95%, transparent); border-block: 1px solid var(--cream-deep); }
+  .ps-nav ul { max-width: 900px; margin: 0 auto; padding: 0 clamp(.4rem, 4.4vw, 3.4rem); display: flex; overflow-x: auto; scrollbar-width: none; list-style: none; }
+  .ps-nav a { display: block; padding: .85rem .65rem; white-space: nowrap; color: var(--ink); text-decoration: none; font-weight: 500; font-size: .95rem; }
+  .ps-nav a:hover { color: var(--sage-deep); text-decoration: underline; text-underline-offset: 6px; }
+
+  .ps-compare { position: relative; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 12px; background: var(--sage-mist); touch-action: pan-y; }
+  .ps-compare img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .ps-compare-before { clip-path: inset(0 calc(100% - var(--pos)) 0 0); }
+  .ps-compare-line { position: absolute; inset-block: 0; left: var(--pos); width: 2px; background: #fff; transform: translateX(-1px); pointer-events: none; }
+  .ps-compare-line b { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 48px; height: 48px; border-radius: 50%; background: #fff; color: var(--sage-deep); display: grid; place-items: center; box-shadow: 0 2px 12px rgba(43,50,42,.3); white-space: nowrap; }
+  .ps-compare input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+  .ps-compare:has(input:focus-visible) { outline: 3px solid var(--sage-deep); outline-offset: 3px; }
+  .ps-tag { position: absolute; top: 12px; padding: .25rem .7rem; border-radius: 99px; background: rgba(43,50,42,.8); color: #fff; font-size: .84rem; font-weight: 500; }
+  .ps-tag--before { left: 12px; } .ps-tag--after { right: 12px; }
+
+  .ps-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: .9rem; margin-top: 1rem; }
+  .ps-photos--small { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); max-width: 620px; }
+  .ps-photos a { display: block; color: inherit; text-decoration: none; cursor: zoom-in; }
+  .ps-photos img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; background: var(--sage-mist); }
+  .ps-photos span { display: block; margin-top: .4rem; font-size: .9rem; line-height: 1.45; }
+
+  .ps-brief { padding: 1.2rem 1.35rem; margin-bottom: 1.3rem; background: #fff; border-radius: 10px; border: 1px solid var(--cream-deep); }
+  .ps-brief h3, .ps-scope h3 { font-size: 1.2rem; margin-bottom: .35rem; }
+  .ps-brief p { max-width: 65ch; } .ps-brief p + p { margin-top: .7rem; }
+  .ps-more { margin-top: 1rem; border: 1px solid var(--cream-deep); border-radius: 10px; background: #fff; padding: 0 1.2rem; }
+  .ps-more > summary { padding: 1rem 0; font-weight: 600; cursor: pointer; }
+  .ps-more[open] { padding-bottom: 1.1rem; }
+  .ps-more + .ps-journey { margin-top: 1.4rem; }
+  .ps-scope { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.2rem; }
+  .ps-scope ul { padding-left: 1.1rem; line-height: 1.75; }
+  .ps-challenges, .ps-tests { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 1rem; }
+  .ps-challenges article, .ps-tests article { background: #fff; border: 1px solid var(--cream-deep); border-radius: 10px; padding: 1.2rem 1.3rem; }
+  .ps-challenges h3 { font-size: 1.2rem; line-height: 1.35; margin-bottom: .5rem; }
+
+  .ps-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1.6rem; align-items: start; }
+  .ps-layout--plain { grid-template-columns: 1fr; }
+  .ps-plan { margin: 0; } .ps-plan svg { display: block; width: 100%; max-height: 380px; overflow: visible; }
+  .ps-plan text { fill: var(--ink); font-family: var(--lx-sans); }
+  .ps-plan figcaption { margin-top: .6rem; font-size: .88rem; color: color-mix(in srgb, var(--ink) 74%, transparent); }
+  .ps-room { fill: #fff; stroke: var(--sage-deep); stroke-width: 4; }
+  .ps-zone { fill: var(--sage-mist); stroke: var(--sage); stroke-width: 1.5; cursor: pointer; } .ps-zone.is-on { fill: var(--gold-soft); }
+  .ps-zones details { border-bottom: 1px solid var(--cream-deep); }
+  .ps-zones summary { padding: .9rem 0; cursor: pointer; font: 600 1.2rem var(--lx-serif); }
+  .ps-zones p { padding-bottom: 1rem; }
+
+  .ps-journey { list-style: none; position: relative; padding: 0 0 0 1.7rem; }
+  .ps-journey::before { content: ''; position: absolute; left: 6px; top: 10px; bottom: 10px; width: 1px; background: color-mix(in srgb, var(--sage) 55%, transparent); }
+  .ps-journey li { position: relative; padding-bottom: 1.7rem; } .ps-journey li:last-child { padding-bottom: 0; }
+  .ps-journey li::before { content: ''; position: absolute; left: -1.7rem; top: .4rem; width: 13px; height: 13px; border-radius: 50%; background: var(--sage-deep); border: 3px solid var(--cream); }
+  .ps-journey li.planned::before { background: var(--cream); border: 2px dashed var(--sage-deep); }
+  .ps-journey time { font-size: .9rem; font-weight: 600; color: var(--sage-deep); }
+  .ps-journey h3 { font-size: 1.28rem; line-height: 1.3; } .ps-journey small, .ps-tests small { font: 400 .9rem var(--lx-sans); }
+  .ps-journey p { max-width: 62ch; margin-top: .2rem; }
+
+  .ps-tests header { display: flex; justify-content: space-between; align-items: start; gap: .8rem; margin-bottom: .6rem; }
+  .ps-tests h3 { font-size: 1.22rem; line-height: 1.3; }
+  .ps-tests dl { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem 1rem; margin-top: .9rem; font-size: .95rem; }
+  .ps-status { flex: none; padding: .2rem .65rem; border-radius: 99px; font-size: .84rem; font-weight: 600; background: #ece8dc; color: #4c4a3d; }
+  .ps-status--passed { background: #dbe8d8; color: #28502b; } .ps-status--in_progress { background: #f5e7c4; color: #674a08; }
+  .ps-status--failed, .ps-status--corrective_action_required { background: #f6dcd5; color: #7c2716; }
+  .ps-warranty > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 1rem; padding: .85rem 0; border-bottom: 1px solid var(--cream-deep); } .ps-warranty dt { font-weight: 500; }
+  .ps-closing .ps-all { margin: 1.2rem 0 0; max-width: none; } .ps-all a { color: var(--sage-deep); }
+
+  .ps-viewer { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #171b17; color: #f4f1e8; }
+  .ps-viewer figure { margin: 0; height: 100%; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+  .ps-viewer img { width: 100%; height: 100%; object-fit: contain; touch-action: pinch-zoom; }
+  .ps-viewer figcaption { padding: .8rem 1rem calc(.9rem + env(safe-area-inset-bottom, 0px)); text-align: center; font-size: .95rem; }
+  .ps-viewer-close { position: absolute; z-index: 3; top: 12px; right: 12px; width: 46px; height: 46px; border: 0; border-radius: 50%; background: rgba(255,255,255,.94); color: var(--ink); font-size: 1.7rem; line-height: 1; cursor: pointer; }
+  .ps-slide:focus-visible, .ps-photos a:focus-visible, .ps-thumbs button:focus-visible, .ps-arrow:focus-visible, .ps-viewer-close:focus-visible, .ps-track:focus-visible, .ps-nav a:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  @media (max-width: 720px) {
+    .ps-gallery { padding: 0; } .ps-track { border-radius: 0; } .ps-slide { aspect-ratio: 4 / 5; }
+    .ps-stage .ps-arrow { display: none; } .ps-thumbs { padding-inline: 1rem; }
+    .ps-compare { aspect-ratio: 4 / 5; } .ps-layout { grid-template-columns: 1fr; }
+    .ps-viewer .ps-arrow { top: auto; bottom: 58px; transform: none; }
+  }
+</style>

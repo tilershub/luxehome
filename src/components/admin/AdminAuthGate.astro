@@ -19,6 +19,9 @@
     const sb=createClient(url,key);
     const {data:{user},error:identityError}=await sb.auth.getUser();
     if(user&&!identityError){
+      // Finish a ChatGPT connection that was waiting for this sign-in.
+      let pending=null;try{pending=JSON.parse(localStorage.getItem('luxe-connect'))}catch{}
+      if(pending){localStorage.removeItem('luxe-connect');if(Date.now()-pending.at<1800000&&String(pending.search).startsWith('?'))location.replace('/connect/authorize'+pending.search);}
       // Match the private allowlist enforced by the CMS row-level policies.
       // A Supabase session alone does not mean this user is an administrator.
       const {data:allowed,error:accessError}=await sb.rpc('lx_admin_access');
