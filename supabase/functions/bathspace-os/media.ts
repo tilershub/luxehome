@@ -45,10 +45,26 @@ export function sniff(b: Uint8Array): { ext: string; mime: string; photo: boolea
   return null;
 }
 
+// ChatGPT serves attachments from its own domains and from OpenAI's regional
+// Azure accounts, oaisdmntpr<region>. Anyone can register an Azure account with
+// a similar name, so the name alone proves nothing: a region is accepted when it
+// was confirmed in a real upload, or when OpenAI's DNS lists its counterpart.
 const HOSTS = /(^|\.)(oaiusercontent\.com|openai\.com|chatgpt\.com)$/;
-export function allowedSource(url: string) {
+const AZURE = /^oaisdmntpr([a-z0-9]{2,14})\.blob\.core\.windows\.net$/;
+const CONFIRMED = new Set(['indiasocentral']);
+async function openaiRegion(region: string) {
+  if (CONFIRMED.has(region)) return true;
+  const r = await fetch(`https://cloudflare-dns.com/dns-query?name=sdmntpr${region}.oaiusercontent.com&type=A`, { headers: { accept: 'application/dns-json' }, redirect: 'error', signal: AbortSignal.timeout(5_000) }).then((x) => x.ok ? x.json() : null).catch(() => null);
+  if (r?.Status !== 0 || !r.Answer?.some((x: { type: number }) => x.type === 1)) return false;
+  CONFIRMED.add(region); return true;
+}
+export async function allowedSource(url: string) {
   let u: URL; try { u = new URL(url); } catch { return false; }
-  return u.protocol === 'https:' && !u.port && !u.username && HOSTS.test(u.hostname);
+  if (u.protocol !== 'https:' || u.port || u.username || u.password) return false;
+  if (HOSTS.test(u.hostname)) return true;
+  const region = AZURE.exec(u.hostname)?.[1], q = u.searchParams;
+  // Azure links must be signed, and read-only.
+  return !!region && !!q.get('sig') && !!q.get('se') && (q.get('sp') ?? 'r') === 'r' && await openaiRegion(region);
 }
 async function readCapped(r: Response) {
   const chunks: Uint8Array[] = []; let n = 0;
@@ -58,10 +74,11 @@ async function readCapped(r: Response) {
 }
 export async function download(url: string) {
   for (let hop = 0; hop < 4; hop++) {
-    if (!allowedSource(url)) throw new UserError(`This attachment did not come from a known ChatGPT file address (${URL.canParse(url) ? new URL(url).hostname : 'invalid link'}). Use create_upload_link and add it from your phone instead.`);
+    if (!await allowedSource(url)) throw new UserError(`This attachment did not come from a known ChatGPT file address (${URL.canParse(url) ? new URL(url).hostname : 'invalid link'}). Use create_upload_link and add it from your phone instead.`);
     const r = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(30_000) });
     if (r.status >= 300 && r.status < 400) { await r.body?.cancel(); url = new URL(r.headers.get('location') ?? '', url).href; continue; }
     if (!r.ok) { await r.body?.cancel(); throw new UserError(`ChatGPT's temporary file link could not be opened (${r.status}). Attach the file again, or use create_upload_link.`); }
+    if (Number(r.headers.get('content-length') ?? 0) > MAX) { await r.body?.cancel(); throw new UserError('The file is larger than 25 MB.'); }
     return await readCapped(r);
   }
   throw new UserError('The attachment link redirected too many times.');

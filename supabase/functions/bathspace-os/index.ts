@@ -55,14 +55,18 @@ async function run(name: string, a: Args, actor: string): Promise<Args> {
       const { files, ...meta } = a; const results: Args[] = [];
       for (const f of files) {
         try { results.push({ file_name: f.file_name, ok: true, ...await storePhoto(await download(f.download_url), f.file_name, meta, actor, 'chatgpt') }); }
-        catch (e) { if (!(e instanceof UserError)) await report('upload_photos', e, actor); results.push({ file_name: f.file_name, ok: false, error: e instanceof UserError ? e.message : 'This photo could not be stored. Try again.' }); }
+        catch (e) { await report('upload_photos', e, actor); results.push({ file_name: f.file_name, ok: false, error: e instanceof UserError ? e.message : 'This photo could not be stored. Try again.' }); }
       }
       const ids = results.filter((r) => r.ok && !r.duplicate).map((r) => r.photo.id);
       // One at a time: parallel decoding would exceed the memory limit.
       await within(later((async () => { for (const id of ids) await process(id, actor); })()), 25_000);
       return { ok: results.every((r) => r.ok), stored: ids.length, results, website: 'Not published. Show the founder each photo and caption, then use publish_to_website.' };
     }
-    case 'upload_document': { const { file, ...meta } = a; return { ok: true, ...await storeDocument(await download(file.download_url), file.file_name, meta, actor) }; }
+    case 'upload_document': {
+      const { file, ...meta } = a;
+      try { return { ok: true, ...await storeDocument(await download(file.download_url), file.file_name, meta, actor) }; }
+      catch (e) { if (e instanceof UserError) await report(name, e, actor); throw e; }
+    }
     case 'link_drive_document': await media('check', a, actor); return { ok: true, document: await media('add_document', a, actor) };
     case 'create_upload_link': {
       const { purpose = 'photo', document_kind, ...d } = a;

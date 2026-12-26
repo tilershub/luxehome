@@ -17,6 +17,7 @@ Reference: https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-a
 ## Photographs
 
 - Attach photos in the chat and say which project, bathroom and stage they belong to. ChatGPT passes each file to `upload_photos`.
+- Files are fetched only from ChatGPT's own domains, or from a signed, read-only link in an OpenAI regional storage account. A new region is accepted only if OpenAI's DNS lists it. Refusals are logged in `business_os.audit_log` with the host name.
 - If ChatGPT cannot pass the file, ask for "an upload link". It opens a private page for 60 minutes where photos can be added from the phone.
 - JPEG, PNG and WebP get web copies automatically. HEIC and AVIF originals are kept, but need a JPEG copy before publishing.
 - Originals stay private. Published copies are WebP at three sizes with camera and location data removed.
