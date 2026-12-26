@@ -26,6 +26,7 @@ Reference: https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-a
 
 - Videos stay on YouTube. In ChatGPT say, for example: "Add this YouTube Short to Avissawella as the finished video for the ground-floor bathroom: [link]". `save_video` checks that the video exists and may play on other websites. It must be Public or Unlisted with "Allow embedding" on.
 - Types: `finished`, `design` (always labelled as a concept), `progress`, `review`. Publishing needs the founder's yes: `publish_to_website` with item `video`. Removal uses `unpublish_from_website` and leaves the video on YouTube.
+- On the project page, videos have their own **Videos** tab with small buttons for each type. Photos use small buttons for bathroom and stage. Only tabs with content appear.
 - The YouTube title is visible in the player, so a title that names the client is refused.
 - A project photo can be the cover (`cover_photo_id`). Visitors load YouTube's player only when they press play; without a cover photo the cover image itself comes from YouTube.
 
