@@ -124,7 +124,12 @@ async function report(tool: string, e: unknown, actor: string) {
 
 const INSTRUCTIONS = `You run LUXEhome (Pvt) Ltd and its BathSpace brand for the founder through these tools. All money is LKR.
 - Search before creating; reuse stable ids. Record only what the founder actually said. Ask one short question when an amount, date, project or person is unclear.
-- One message can need several records: for example a site update may include a diary entry, a purchase, a wage and a test.
+- One message can need several records: a site update may include a diary entry (keep the founder's words in original_text), update_stage for each bathroom, a purchase, a wage and a test.
+- Only what these tools return is a verified record. What was said earlier in a chat, or remembered, is not: look it up before giving a balance, status or date, and say when something is only from the conversation.
+- After every save, tell the founder it was saved only if ok is true, with its id, new balance and any warnings. If ok is false or the call failed, say plainly that it was NOT saved.
+- Ask which account money moved through. A null balance means not known: never say zero.
+- Bathrooms: save_bathroom, then create_quotation. Offer Option 01 and Option 02 and explain the difference in plain words. Money owed is save_obligation; money moved is record_transaction with obligation_id when it settles a debt.
+- A test planned for tomorrow is a planned stage or a task, never completed or passed.
 - Nothing becomes public by itself. Before publish_to_website, show the exact text or photo and get the founder's yes; then call verify_publication and report its result.
 - Never publish client names, contact details, addresses, costs or margins. Never say a test passed because it started.
 - Planned allocations are not transfers. Report ids of saved records, and report failures plainly.`;
@@ -138,7 +143,7 @@ async function mcp(req: Request) {
   if (m.id === undefined) return new Response(null, { status: 202 });
   const ok = (result: unknown) => json({ jsonrpc: '2.0', id: m.id, result }), bad = (code: number, message: string) => json({ jsonrpc: '2.0', id: m.id, error: { code, message } });
   switch (m.method) {
-    case 'initialize': return ok({ protocolVersion: ['2025-11-25', '2025-06-18', '2025-03-26'].includes(m.params?.protocolVersion) ? m.params.protocolVersion : '2025-06-18', capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'bathspace-os', title: 'LUXEhome Business OS', version: '1.0.0' }, instructions: INSTRUCTIONS });
+    case 'initialize': return ok({ protocolVersion: ['2025-11-25', '2025-06-18', '2025-03-26'].includes(m.params?.protocolVersion) ? m.params.protocolVersion : '2025-06-18', capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'bathspace-os', title: 'LUXEhome Business OS', version: '2.0.0' }, instructions: INSTRUCTIONS });
     case 'ping': return ok({});
     case 'tools/list': return ok({ tools: TOOLS.map(describe) });
     case 'tools/call': {
@@ -154,6 +159,18 @@ async function mcp(req: Request) {
     }
     default: return bad(-32601, 'Method not found');
   }
+}
+
+// ── Private files for the admin app ──────────────────────────────────────
+// The database decides, as the signed-in person, which files they may open.
+async function files(req: Request) {
+  const jwt = bearer(req), a = await req.json().catch(() => ({})), ids = Array.isArray(a.ids) ? a.ids.filter((x: unknown) => typeof x === 'string' && /^(PH|DOC)-[A-Za-z0-9]{1,20}$/.test(x)).slice(0, 60) : [];
+  if (!jwt || jwt === KEY || !ids.length) return json({ error: 'Not found' }, 404);
+  const r = await fetch(`${BASE}/rest/v1/rpc/lx_business`, { method: 'POST', headers: { apikey: KEY, authorization: `Bearer ${jwt}`, 'content-type': 'application/json' }, body: JSON.stringify({ p_op: 'files', p_args: { ids, small: !!a.small } }) });
+  if (!r.ok) { await r.body?.cancel(); return json({ error: 'Your account cannot open this file.' }, 403); }
+  const links: Record<string, string> = {};
+  await Promise.all(((await r.json()).files as Args[]).map(async (f) => { const l = f.url ?? (f.path ? await signedLink(f.path).catch(() => null) : null); if (l) links[f.id] = l; }));
+  return json({ links });
 }
 
 // ── Phone upload page ─────────────────────────────────────────────────────
@@ -176,6 +193,7 @@ Deno.serve(async (req) => {
     if (path === '/mcp') return await mcp(req);
     if (path === '/upload' && (req.method === 'GET' || req.method === 'POST')) return await upload(req);
     if (req.method !== 'POST') return json({ error: 'Not found' }, 404);
+    if (path === '/files') return await files(req);
     if (path === '/oauth/approve') return await approve(req);
     if (path === '/oauth/token') return await tokens(req);
     if (path === '/oauth/revoke') { const v = new URLSearchParams(await req.text()).get('token'); if (v) await oauth('revoke', { hash: await sha256(v) }); return json({}); }

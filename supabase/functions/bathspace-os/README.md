@@ -9,3 +9,9 @@ The only door between ChatGPT and the private business records. Public address: 
 
 Deploy with `verify_jwt` **off**: the function does its own authentication, and ChatGPT cannot send a Supabase key.
 The service key comes from the Supabase runtime. Never add it to the repository, the Worker or a client.
+
+The deployed entry file is one line that imports this folder's `index.ts` from GitHub at an exact commit, so what runs is always a committed version:
+
+    import 'https://raw.githubusercontent.com/tilershub/luxehome/<commit>/supabase/functions/bathspace-os/index.ts';
+
+To go back to an earlier version, deploy again with the earlier commit.
