@@ -7,12 +7,12 @@ const {title,active='dashboard'}=Astro.props;
 const navGroups:{label:string;items:[string,string,string,string?][]}[]=[
   { label:'Every day', items:[['dashboard','Dashboard','/admin'],['tasks','Tasks and calendar','/admin/desk/tasks','tasks']] },
   { label:'Sales', items:[['enquiries','Website enquiries','/admin/enquiries','website'],['sales','Customers','/admin/desk/sales','sales'],['visits','Site visits','/admin/desk/visits','sales'],['quotes','Quotations','/admin/desk/quotes','quotes'],['proposals','Proposal documents','/admin/proposals','website']] },
-  { label:'Projects', items:[['sites','Projects','/admin/sites','sites'],['diary','Site diary','/admin/desk/diary','sites'],['materials','Materials and stock','/admin/desk/materials','procurement'],['people','People','/admin/desk/people','people'],['documents','Documents and warranties','/admin/desk/documents','documents']] },
+  { label:'Projects', items:[['sites','Projects','/admin/sites','site_updates'],['diary','Site diary','/admin/desk/diary','sites'],['materials','Materials and stock','/admin/desk/materials','procurement'],['people','People','/admin/desk/people','people'],['documents','Documents and warranties','/admin/desk/documents','documents']] },
   { label:'Money', items:[['finance','Finance','/admin/finance','finance'],['marketing','Marketing','/admin/desk/marketing','marketing']] },
   { label:'Website', items:[['projects','Portfolio','/admin/cms/projects','website'],['operations','Portfolio checklists','/admin/operations','website'],['blog','Blog','/admin/cms/blog','website'],['pages','Pages','/admin/cms/pages','website'],['fixture-library','Fixtures','/admin/cms/fixture-library','website'],['media','Website images','/admin/cms/media','website'],['categories','Categories','/admin/cms/categories','website'],['team','Team page','/admin/cms/team','website'],['settings','Website settings','/admin/cms/settings','website']] },
   { label:'System', items:[['setup','Business settings','/admin/desk/setup','settings'],['activity','Activity','/admin/desk/activity','audit']] },
 ];
-const tabs:[string,string,string,string?][]=[['dashboard','Home','/admin'],['sales','Customers','/admin/desk/sales','sales'],['enquiries','Enquiries','/admin/enquiries','website'],['sites','Projects','/admin/sites','sites'],['finance','Finance','/admin/finance','finance']];
+const tabs:[string,string,string,string?][]=[['dashboard','Home','/admin'],['sales','Customers','/admin/desk/sales','sales'],['enquiries','Enquiries','/admin/enquiries','website'],['sites','Projects','/admin/sites','site_updates'],['finance','Finance','/admin/finance','finance']];
 ---
 <!doctype html>
 <html lang="en">

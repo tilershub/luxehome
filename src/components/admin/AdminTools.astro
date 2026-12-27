@@ -24,8 +24,8 @@ import '../../styles/business-app.css';
   const actions: [string, string, string, (c: Ctx) => void][] = [
     ['money-out', 'Money out', 'finance', (c) => moneyForm('out', c, refresh)],
     ['money-in', 'Money in', 'finance', (c) => moneyForm('in', c, refresh)],
-    ['update', 'Site update', 'sites', (c) => project(c, 'Which project?', async (p) => { const s = await business('site', { project_id: p.id }); updateForm(s.project, s.today, s.bathrooms, refresh); })],
-    ['photos', 'Site photos', 'sites', (c) => project(c, 'Photos for which project?', async (p) => location.assign((await business('upload_link', { project_id: p.id })).path))],
+    ['update', 'Site update', 'site_updates', (c) => project(c, 'Which project?', async (p) => { const s = await business('site', { project_id: p.id }); updateForm(s.project, s.today, s.bathrooms, refresh); })],
+    ['photos', 'Site photos', 'site_updates', (c) => project(c, 'Photos for which project?', async (p) => location.assign((await business('upload_link', { project_id: p.id })).path))],
     ['lead', 'New customer', 'sales', newCustomer],
     ['visit', 'Site visit', 'sales', (c) => newVisit(c)],
     ['pay', 'Pay a person', 'finance', (c) => payPerson(c)],
@@ -43,6 +43,7 @@ import '../../styles/business-app.css';
   const mine = actions.filter(([, , need]) => has(need));
   if (me.modules.length) $('at').hidden = false;
   $('at-add').hidden = !mine.length;
+  $('at-find').hidden = !me.modules.some((m) => m !== 'site_updates');
   $('at-add').addEventListener('click', () => sheet('Add', mine.map(([, label, , run]) => ({ label, run: () => start(run) }))));
 
   const places: Record<string, string> = { customers: '/admin/desk/sales?open=', projects: '/admin/sites?p=', quotations: '/admin/quote?id=', people: '/admin/desk/people?open=', suppliers: '/admin/desk/materials?tab=suppliers&open=', transactions: '/admin/finance?s=register&find=', tasks: '/admin/desk/tasks?open=' };

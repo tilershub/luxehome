@@ -25,21 +25,26 @@ import '../../styles/business-app.css';
 <script>
   import { business, day, esc, money, moneyForm, myAccess, openForm, taskForm, taskList, updateForm, watchDone, words, type Row } from '../../lib/business-app';
   import { newBathroom, type Ctx } from '../../lib/admin-modules';
-  const me = await myAccess(), owner = me.owner;
+  const me = await myAccess(), owner = me.owner, full = me.modules.includes('sites');
   const $ = (id: string) => document.getElementById(id)!;
   const pick = $('si-project') as HTMLSelectElement;
   let projects: Row[] = [], s: Row = {};
   const empty = (text: string) => `<li><span>${text}</span></li>`;
   async function load() {
     try { s = await business('site', { project_id: pick.value }); } catch (e) { $('si-message').textContent = (e as Error).message; return; }
+    const room = (id: string) => s.bathrooms.find((b: Row) => b.id === id)?.label;
+    $('si-diary').innerHTML = [...s.updates].sort((a: Row, b: Row) => String(b.visit_date).localeCompare(String(a.visit_date))).map((u: Row) => `<li><div><strong>${esc([day(u.visit_date), words(u.stage), room(u.bathroom_id)].filter(Boolean).join(' · '))}</strong><span>${esc(u.private_note || u.public_summary)}${u.next_step ? `<br>Next: ${esc(u.next_step)}` : ''}<br>${u.publication_status === 'published' ? 'On the website' : 'Private'}</span></div></li>`).join('') || empty('No site updates yet.');
+    if (!full) { // The editor adds updates and photos, and sees only their own.
+      $('si-tabs').hidden = $('si-library').hidden = true; $('si-diary').closest('section')!.querySelector('h2')!.textContent = 'Updates you added';
+      $('si-top').innerHTML = '<p>Updates and photos stay private until the owner approves them.</p>';
+      show('diary'); $('si').hidden = false; $('si-message').textContent = ''; return;
+    }
     const p = s.project, k = s.contract;
     $('si-top').innerHTML = `<p>${esc([words(p.status), words(p.stage), p.location, p.target_date && `Target ${day(p.target_date)}`, `${s.photos} photo${s.photos === 1 ? '' : 's'}`].filter(Boolean).join(' · '))}${s.website?.published ? ` · <a href="${esc(s.website.url)}">Website page</a>` : ''}</p>${k?.revised_contract ? `<div class="bz-stats"><div><span>Contract</span><strong>${money(k.revised_contract)}</strong></div><div><span>Received</span><strong>${money(k.received)}</strong></div><div><span>Still to receive</span><strong>${money(k.still_to_receive)}</strong></div><div><span>Cost since 20 Dec</span><strong>${money(k.recorded_cost)}</strong></div></div>` : ''}`;
     $('si-tasks').innerHTML = taskList(s.tasks.filter((t: Row) => ['open', 'in_progress'].includes(t.status)));
-    const room = (id: string) => s.bathrooms.find((b: Row) => b.id === id)?.label;
     $('si-tests').innerHTML = s.tests.map((t: Row) => `<li><div><strong>${esc(words(t.test_type))}</strong><span>${esc([words(t.status), room(t.bathroom_id), t.completed_on ? `Finished ${day(t.completed_on)}` : t.started_on && `Started ${day(t.started_on)}`, t.result_summary].filter(Boolean).join(' · '))}</span></div>${['pending', 'in_progress'].includes(t.status) ? `<button type="button" class="quiet" data-test="${esc(t.id)}">Record result</button>` : ''}</li>`).join('') || empty('No tests recorded.');
     const steps: Record<string, [string, string]> = { required: ['ordered', 'Ordered'], ordered: ['delivered', 'Delivered'] };
     $('si-mats').innerHTML = s.purchases.filter((m: Row) => m.status !== 'cancelled').map((m: Row) => `<li><div><strong>${esc(m.item)}</strong><span>${esc([words(m.status), m.quantity && `${m.quantity} ${m.unit ?? ''}`.trim(), m.supplier, m.amount && money(m.amount), m.status === 'required' && m.needed_by && `Needed ${day(m.needed_by)}`].filter(Boolean).join(' · '))}</span></div>${steps[m.status] ? `<button type="button" class="quiet" data-buy="${esc(m.id)}" data-next="${steps[m.status][0]}">${steps[m.status][1]}</button>` : ''}</li>`).join('') || empty('No materials recorded.');
-    $('si-diary').innerHTML = [...s.updates].sort((a: Row, b: Row) => String(b.visit_date).localeCompare(String(a.visit_date))).map((u: Row) => `<li><div><strong>${esc([day(u.visit_date), words(u.stage), room(u.bathroom_id)].filter(Boolean).join(' · '))}</strong><span>${esc(u.private_note || u.public_summary)}${u.next_step ? `<br>Next: ${esc(u.next_step)}` : ''}<br>${u.publication_status === 'published' ? 'On the website' : 'Private'}</span></div></li>`).join('') || empty('No site updates yet.');
     draw();
     $('si').hidden = false; $('si-message').textContent = '';
   }
@@ -92,7 +97,7 @@ import '../../styles/business-app.css';
     if (data.buy) { button!.disabled = true; try { await business('save_purchase', { id: data.buy, status: data.next, [`${data.next}_on`]: s.today }); await load(); } catch (e) { button!.disabled = false; $('si-message').textContent = (e as Error).message; } }
   });
   watchDone($('si-tasks'), load);
-  if (me.modules.includes('sites')) {
+  if (me.modules.includes('site_updates')) {
     try {
       projects = (await business('sites')).projects;
       const group = (label: string, list: Row[]) => list.length ? `<optgroup label="${label}">${list.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</optgroup>` : '';

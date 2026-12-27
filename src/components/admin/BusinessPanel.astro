@@ -48,7 +48,7 @@ import '../../styles/business-app.css';
     const s = await business('site', { project_id: id }).catch(() => null); if (s) updateForm(s.project, s.today, s.bathrooms, load);
   });
   watchDone($('bz-tasks'), load);
-  if (me.modules.length) {
+  if (me.modules.some((m) => m !== 'site_updates')) {
     const parts: Record<string, string> = { money: 'finance', projects: 'sites', sales: 'sales', tasks: 'tasks' };
     document.querySelectorAll<HTMLElement>('#bz-home [data-part]').forEach((x) => { x.hidden = !has(parts[x.dataset.part!]); });
     $('bz-home').hidden = false; load(); document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });

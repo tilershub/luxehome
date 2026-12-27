@@ -15,10 +15,12 @@ export async function business(op: string, args: Row = {}): Promise<Row> {
 }
 let access: Promise<{ owner: boolean; role: string | null; modules: string[] }> | null = null;
 /** What this account may open. The database checks again on every call. */
+// Anyone who runs projects may add updates; the editor has only that part.
+const withUpdates = (m: string[]) => m.includes('sites') && !m.includes('site_updates') ? [...m, 'site_updates'] : m;
 export const myAccess = () => access ??= (async () => {
   const { data: { session } } = await sb.auth.getSession();
   const none = { owner: false, role: null, modules: [] as string[] };
-  return session ? business('me').then((r) => ({ owner: r.owner === true, role: r.role, modules: r.modules ?? [] }), () => { access = null; return none; }) : none;
+  return session ? business('me').then((r) => ({ owner: r.owner === true, role: r.role, modules: withUpdates(r.modules ?? []) }), () => { access = null; return none; }) : none;
 })();
 export const isOwner = async () => (await myAccess()).owner;
 export const can = async (module: string) => (await myAccess()).modules.includes(module);

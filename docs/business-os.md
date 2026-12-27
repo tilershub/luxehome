@@ -69,7 +69,7 @@ Failed tool calls return a short reference. Look it up in `business_os.audit_log
 
 ## Migrations
 
-V2.0: `20261227030000` ledger, roles and settings; `040000` operations; `050000` reports and access; `060000` documents, imports and printing; `070000` admin app reads. Earlier: `20261226010000`, `20261226011000` (applied to production in five parts: `business_os_operations_1` to `_5`) , `20261226012000` and `20261226013000`. Checks: every file in `supabase/tests/`, on a scratch database only; each one rolls back.
+V2.0: `20261227030000` ledger, roles and settings; `040000` operations; `050000` reports and access; `060000` documents, imports and printing; `070000` admin app reads; `080000` editor site updates and a calendar filtered by role. Earlier: `20261226010000`, `20261226011000` (applied to production in five parts: `business_os_operations_1` to `_5`) , `20261226012000` and `20261226013000`. Checks: every file in `supabase/tests/`, on a scratch database only; each one rolls back.
 
 ## Admin app and enquiry alerts
 

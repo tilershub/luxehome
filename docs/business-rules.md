@@ -31,3 +31,14 @@ The current values are in Admin → Business settings. Each change has a start d
 
 ## Online payment
 No gateway is connected. `public.bos_confirm_payment` is ready for one: a server that has checked the gateway's signature calls it once per payment reference. Until then a visit is unpaid until someone records the receipt.
+
+## Editor: site updates and photos
+
+Agreed by the founder on 27 December 2026. The editor role has one business permission, `site_updates`:
+
+- choose an active project, add a site update, add photos, and see the updates they added
+- everything stays private until the founder approves it
+- no saved update can be changed, and no bathroom can be created by typing a new name
+- notes by others, tasks, tests, sizes, stages, materials, people, contracts and money stay closed
+
+The calendar shows each person only the dates their role covers; bills and client payments need `finance`.
