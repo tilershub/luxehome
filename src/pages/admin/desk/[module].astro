@@ -34,7 +34,7 @@ const { module } = Astro.params, { title } = Astro.props;
   function draw() {
     if (!tab) return;
     const t = tab, shown = rows.filter((r) => (!pick.value || r[field(t)] === pick.value) && (!late || ((r.due_date ?? r.followup_date) && (r.due_date ?? r.followup_date) < c.today && !['done', 'cancelled', 'lost'].includes(r.status ?? r.stage))));
-    if (board && t.board) $('dk-rows').innerHTML = `<div class="bz-board" tabindex="0" aria-label="Board">${t.board.map((s) => { const list = rows.filter((r) => r[field(t)] === s); return `<section><h3>${esc(words(s))} (${list.length})</h3>${list.map((r) => `<button type="button" data-row="${rows.indexOf(r)}"><strong>${esc(t.title(r, c))}</strong><span>${note(t, r)}</span></button>`).join('')}</section>`; }).join('')}</div>`;
+    if (board && t.board) $('dk-rows').innerHTML = `<div class="bz-board" tabindex="0" aria-label="Board">${t.board.filter((s) => rows.some((r) => r[field(t)] === s)).map((s) => { const list = rows.filter((r) => r[field(t)] === s); return `<section><h3>${esc(words(s))} (${list.length})</h3>${list.map((r) => `<button type="button" data-row="${rows.indexOf(r)}"><strong>${esc(t.title(r, c))}</strong><span>${note(t, r)}</span></button>`).join('')}</section>`; }).join('')}</div>`;
     else $('dk-rows').innerHTML = shown.length ? `${late ? '<p>Showing overdue only. <a href="?">Show all</a></p>' : ''}<ul class="bz-list">${shown.map((r) => item(t, r, rows.indexOf(r))).join('')}</ul>${rows.length === 100 ? '<p>Showing the latest 100. Search to find older ones.</p>' : ''}` : `<p>${esc(find.value || pick.value || late ? 'Nothing matches.' : t.empty)}</p>`;
     if (t.type === 'media' && shown.length) thumbs(shown.slice(0, 60));
   }

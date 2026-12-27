@@ -1,36 +1,56 @@
 ---
-/* Owner only: money, sites and tasks on the admin home. Stays hidden for others. */
+/* The founder's view of the whole business. Every figure opens its records. */
 import '../../styles/business-app.css';
 ---
 <div id="bz-home" hidden>
-  <section class="bz"><div class="bz-head"><h2>Money</h2><a href="/admin/finance">Finance →</a></div><div id="bz-money"><p>Loading…</p></div><div class="bz-row"><button type="button" id="bz-in">Money in</button><button type="button" id="bz-out" class="quiet">Money out</button></div></section>
-  <section class="bz"><div class="bz-head"><h2>Sites</h2><a href="/admin/sites">All sites →</a></div><ul id="bz-sites" class="bz-list"></ul></section>
-  <section class="bz"><div class="bz-head"><h2>To do</h2><button type="button" id="bz-task" class="quiet">New task</button></div><ul id="bz-tasks" class="bz-list"></ul></section>
+  <p id="bz-error" class="bz-late" role="alert"></p>
+  <section class="bz" data-part="money" hidden><div class="bz-head"><h2>Cash</h2><a href="/admin/finance">Finance →</a></div><div id="bz-cash"><p>Loading…</p></div></section>
+  <section class="bz" data-part="money" hidden><h2>This month</h2><div id="bz-month"></div></section>
+  <section class="bz" data-part="money" hidden><h2>Owed</h2><div id="bz-owed"></div></section>
+  <section class="bz" data-part="projects" hidden><div class="bz-head"><h2>Projects</h2><a href="/admin/sites">All projects →</a></div><ul id="bz-sites" class="bz-list"></ul><div id="bz-ops"></div></section>
+  <section class="bz" data-part="sales" hidden><div class="bz-head"><h2>Sales</h2><a href="/admin/desk/sales">Customers →</a></div><div id="bz-sales"></div></section>
+  <section class="bz" data-part="tasks" hidden><div class="bz-head"><h2>To do</h2><button type="button" id="bz-task" class="quiet">New task</button></div><ul id="bz-tasks" class="bz-list"></ul><p><a href="/admin/desk/tasks?tab=custom">Calendar →</a></p></section>
 </div>
 <script>
-  import { business, day, esc, isOwner, money, moneyForm, taskForm, taskList, updateForm, watchDone, words, type Row } from '../../lib/business-app';
+  import { business, day, esc, money, myAccess, taskForm, taskList, updateForm, watchDone, words, type Row } from '../../lib/business-app';
   const $ = (id: string) => document.getElementById(id)!;
-  let d: Row = {}, projects: Row[] = [];
+  const me = await myAccess(), has = (m: string) => me.modules.includes(m);
+  let projects: Row[] = [];
+  const tile = (label: string, value: string, href: string, hint = '', bad = false) => `<a href="${href}"><span>${esc(label)}</span><strong${bad ? ' class="bz-late"' : ''}>${esc(value)}</strong>${hint ? `<em>${esc(hint)}</em>` : ''}</a>`;
+  const stats = (list: string[]) => `<div class="bz-stats">${list.filter(Boolean).join('')}</div>`;
+  // Only what needs attention; zeros become one calm line.
+  const checks = (list: string[]) => { const hot = list.filter((x) => x && !x.includes('<strong>0</strong>')); return hot.length ? stats(hot) : '<p>Nothing is late or waiting.</p>'; };
+  const count = (label: string, n: unknown, href: string, bad = false) => tile(label, String(n ?? 0), href, '', bad && Number(n) > 0);
   async function load() {
-    try {
-      const [home, sites] = await Promise.all([business('home'), business('sites')]);
-      d = home; projects = sites.projects;
-    } catch (e) { $('bz-money').innerHTML = `<p>${esc((e as Error).message)}</p>`; return; }
-    const owe = d.money_owed ?? {}, plan = Object.values(d.allocations ?? {}).reduce((n: number, x: any) => n + Number(x.still_to_transfer), 0);
-    $('bz-money').innerHTML = `<div class="bz-stats"><div><span>In since ${esc(day(d.cash.from))}</span><strong>${money(d.cash.cash_in)}</strong></div><div><span>Out since ${esc(day(d.cash.from))}</span><strong>${money(d.cash.cash_out)}</strong></div><div><span>We owe</span><strong>${money(owe.payable?.outstanding)}</strong></div><div><span>Owed to us</span><strong>${money(owe.receivable?.outstanding)}</strong></div></div>${plan ? `<p><a href="/admin/finance#split">${money(plan)} from the 80/10/10 plan is not moved yet →</a></p>` : ''}`;
-    $('bz-sites').innerHTML = (d.active_projects ?? []).map((p: Row) => `<li><div><strong><a href="/admin/sites?p=${esc(p.id)}">${esc(p.name)}</a></strong><span>${esc([words(p.stage), p.last_update ? `Last update ${day(p.last_update)}` : 'No update yet', p.target_date && `Target ${day(p.target_date)}`, p.open_tests && `${p.open_tests} test${p.open_tests === 1 ? '' : 's'} open`].filter(Boolean).join(' · '))}</span></div><button type="button" data-update="${esc(p.id)}">Add update</button></li>`).join('') || '<li><span>No site is active now.</span></li>';
+    let d: Row;
+    try { d = await business('home'); $('bz-error').textContent = ''; } catch (e) { $('bz-error').textContent = (e as Error).message; return; }
+    projects = d.projects ?? d.active_projects ?? [];
+    const c = d.cash_position, m = d.month, o = d.liabilities, s = d.sales, w = d.operations, fix = d.to_reconcile;
+    if (c) {
+      const unknown = c.accounts.filter((a: Row) => !a.known).length;
+      $('bz-cash').innerHTML = stats([tile('Total', c.total == null ? 'Not known' : money(c.total), '/admin/finance#cash', c.total == null ? `${unknown ? `${unknown} account${unknown === 1 ? '' : 's'} not counted yet` : 'Some entries have no account'}` : ''), ...c.accounts.filter((a: Row) => a.known).map((a: Row) => tile(a.name, money(a.balance), `/admin/finance?s=account_ledger&code=${a.code}`, a.last_checked ? `Checked ${day(a.last_checked)}` : ''))])
+        + (unknown ? `<p><a href="/admin/finance#cash">Count ${esc(c.accounts.filter((a: Row) => !a.known).map((a: Row) => a.name.toLowerCase()).join(', '))} →</a></p>` : '')
+        + (Number(c.allocations_not_moved) ? `<p><a href="/admin/finance#split">${money(c.allocations_not_moved)} from the planned split is not moved yet →</a></p>` : '')
+        + (fix?.entries || fix?.debts ? `<p><a href="/admin/finance?s=check">To check: ${[fix.entries && `${fix.entries} entr${fix.entries === 1 ? 'y' : 'ies'}`, fix.debts && `${fix.debts} debt${fix.debts === 1 ? '' : 's'}`].filter(Boolean).join(' and ')} →</a></p>` : '');
+    }
+    if (m) $('bz-month').innerHTML = stats([tile('Income', money(m.income), '/admin/finance?s=profit_and_loss'), tile('Spent', money(Number(m.direct_costs) + Number(m.overheads) + Number(m.finance_costs)), '/admin/finance?s=profit_and_loss'), tile('Gross profit', money(m.gross_profit), '/admin/finance?s=profit_and_loss'), tile('Operating profit', money(m.operating_profit), '/admin/finance?s=profit_and_loss'), ...(d.cash ? [tile('Cash in less cash out', money(d.cash.cash_in - d.cash.cash_out), '/admin/finance?s=cash_flow', `Since ${day(d.cash.from)}, loans included`)] : [])]) + `<p>From ${esc(day(m.from))}. Income counts when a client pays, so early months can look high or low.</p>`;
+    if (o) $('bz-owed').innerHTML = stats([tile('Clients still to pay', money(s?.expected_from_projects), '/admin/finance?s=receivables', 'On active contracts'), tile('Suppliers and bills', money(o.suppliers), '/admin/finance?s=payables'), tile('Wages', money(o.wages), '/admin/finance?s=payables'), tile('Loans', money(o.loans), '/admin/finance?s=account_ledger&code=2200'), tile('Advances given', money(o.advances_out), '/admin/finance?s=account_ledger&code=1200')]);
+    const list = (d.active_projects ?? []) as Row[];
+    $('bz-sites').innerHTML = list.map((p) => { const x = (d.projects ?? []).find((y: Row) => y.id === p.id) ?? {}, g = x.progress; return `<li><div><strong><a href="/admin/sites?p=${esc(p.id)}">${esc(p.name)}</a></strong><span>${esc([g ? `${g.done} of ${g.total} stages done` : words(p.stage), p.last_update ? `Last update ${day(p.last_update)}` : 'No update yet', p.target_date && `Target ${day(p.target_date)}`, p.open_tests && `${p.open_tests} test${p.open_tests === 1 ? '' : 's'} open`].filter(Boolean).join(' · '))}</span>${g ? `<div class="bz-bar"><i style="width:${Number(g.percent)}%"></i></div>` : ''}${x.revised_contract ? `<span>${esc([`Received ${money(x.received)} of ${money(x.revised_contract)}`, `Cost so far ${money(x.recorded_cost)}${x.estimated_cost ? ` of ${money(x.estimated_cost)} estimated` : ''}`].join(' · '))}</span>` : ''}</div>${has('sites') ? `<button type="button" class="quiet" data-update="${esc(p.id)}">Add update</button>` : ''}</li>`; }).join('') || '<li><span>No project is active now.</span></li>';
+    if (w) $('bz-ops').innerHTML = checks([count('Late work stages', w.late_stages, '/admin/desk/tasks?tab=custom', true), has('procurement') ? count('Materials to buy or receive', w.materials_waiting, '/admin/desk/materials?tab=purchases') : '', count('Quality problems', w.quality_issues, '/admin/desk/diary?tab=inspections&status=failed', true), has('documents') ? count('Open warranty claims', w.claims_open, '/admin/desk/documents?tab=warranty_claims') : '', has('procurement') ? count('Low stock', w.low_stock, '/admin/desk/materials?tab=stock_items', true) : '', w.payments_overdue != null ? count('Late client payments', w.payments_overdue, '/admin/finance?s=receivables', true) : ''])
+      + (w.next_payments?.length ? `<h3>Next client payments</h3><ul class="bz-list">${w.next_payments.map((x: Row) => `<li><div><strong><a href="/admin/sites?p=${esc(x.project_id)}#payments">${esc(x.project)}</a></strong><span>${esc([x.label, x.due_date && `Due ${day(x.due_date)}`].filter(Boolean).join(' · '))}</span></div><b>${money(x.amount)}</b></li>`).join('')}</ul>` : '');
+    if (s) $('bz-sales').innerHTML = stats([count('Follow-ups late', s.follow_ups_overdue, '/admin/desk/sales?show=overdue', true), count('Visits booked', s.visits_scheduled, '/admin/desk/visits?status=scheduled'), count('Visits done', s.visits_completed, '/admin/desk/visits?status=completed'), count('Visit fees unpaid', s.visit_fees_unpaid, '/admin/desk/visits'), has('quotes') ? count('Quotations waiting', s.quotations_waiting, '/admin/desk/quotes?status=sent') : '', has('quotes') ? count('Quotation drafts', s.quotations_draft, '/admin/desk/quotes?status=draft') : '', tile('Customers won', s.customers ? `${s.won} of ${s.customers}` : '0', '/admin/desk/sales', s.customers ? `${Math.round(100 * s.won / s.customers)}%` : ''), has('finance') ? tile('In sent quotations', money(s.expected_from_quotations), '/admin/desk/quotes?status=sent') : '']);
     $('bz-tasks').innerHTML = taskList(d.next_actions ?? []);
   }
-  const form = () => ({ today: d.today, projects });
-  $('bz-in').addEventListener('click', () => d.today && moneyForm('in', form(), load));
-  $('bz-out').addEventListener('click', () => d.today && moneyForm('out', form(), load));
   $('bz-task').addEventListener('click', () => taskForm(projects, '', load));
   $('bz-sites').addEventListener('click', async (event) => {
-    const id = (event.target as HTMLElement).closest<HTMLElement>('[data-update]')?.dataset.update;
-    if (!id) return;
-    const s = await business('site', { project_id: id }).catch(() => null);
-    if (s) updateForm(s.project, s.today, s.bathrooms, load);
+    const id = (event.target as HTMLElement).closest<HTMLElement>('[data-update]')?.dataset.update; if (!id) return;
+    const s = await business('site', { project_id: id }).catch(() => null); if (s) updateForm(s.project, s.today, s.bathrooms, load);
   });
   watchDone($('bz-tasks'), load);
-  if (await isOwner()) { $('bz-home').hidden = false; load(); document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); }); }
+  if (me.modules.length) {
+    const parts: Record<string, string> = { money: 'finance', projects: 'sites', sales: 'sales', tasks: 'tasks' };
+    document.querySelectorAll<HTMLElement>('#bz-home [data-part]').forEach((x) => { x.hidden = !has(parts[x.dataset.part!]); });
+    $('bz-home').hidden = false; load(); document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+  }
 </script>

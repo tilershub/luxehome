@@ -121,7 +121,7 @@ export interface ProjectLayout {
 export interface ProjectGalleryImage {
   id: string; image_url: string; sort_order: number; caption: string | null;
   kind: 'existing' | 'before' | 'progress' | 'finished' | 'layout' | 'evidence';
-  stage: string | null; taken_on: string | null; bathroom_label: string | null;
+  stage: string | null; taken_on: string | null; bathroom_label: string | null; alt_text?: string | null;
   width: number | null; height: number | null;
   variants: { large?: string; medium?: string; small?: string };
 }
@@ -190,7 +190,7 @@ export async function getDesignBySlug(slug:string):Promise<DesignFull|null>{
 }
 // The database is the only source of project content. There is deliberately no
 // JSON fallback: an old snapshot must never override or resurrect a record.
-const PROJECT_FIELDS='id,slug,title,location,project_ref,area_label,dimensions_label,design_id,duration_label,completed_label,story,client_requirements,estimate_label,before_image_url,before_image_urls,after_image_url,video_url,episode_1_url,episode_2_url,rating,review_text,review_by,review_screenshot_url,project_status,published,featured,created_at,updated_at,scope_items,exclusions,challenges,warranty_items,layout,seo_description,lx_project_gallery(id,source_ref,image_url,sort_order,caption,kind,stage,taken_on,bathroom_label,width,height,variants),lx_project_specifications(id,section,category,item_name,brand,model_code,specification,image_url,catalog_item_id,sort_order),lx_project_journey(id,stage,date_label,entry_date,note,issue,fix,sort_order,image_urls,bathroom_label),lx_project_tests(id,test_type,status,bathroom_label,started_on,completed_on,method,measured_label,duration_label,acceptance_criteria,summary,sort_order),lx_project_crew(name,role,photo_url,tilershub_verified,sort_order),lx_project_videos(id,kind,youtube_id,is_short,title,thumbnail_url,cover_ref,bathroom_label,sort_order)';
+const PROJECT_FIELDS='id,slug,title,location,project_ref,area_label,dimensions_label,design_id,duration_label,completed_label,story,client_requirements,estimate_label,before_image_url,before_image_urls,after_image_url,video_url,episode_1_url,episode_2_url,rating,review_text,review_by,review_screenshot_url,project_status,published,featured,created_at,updated_at,scope_items,exclusions,challenges,warranty_items,layout,seo_description,lx_project_gallery(id,source_ref,image_url,sort_order,caption,alt_text,kind,stage,taken_on,bathroom_label,width,height,variants),lx_project_specifications(id,section,category,item_name,brand,model_code,specification,image_url,catalog_item_id,sort_order),lx_project_journey(id,stage,date_label,entry_date,note,issue,fix,sort_order,image_urls,bathroom_label),lx_project_tests(id,test_type,status,bathroom_label,started_on,completed_on,method,measured_label,duration_label,acceptance_criteria,summary,sort_order),lx_project_crew(name,role,photo_url,tilershub_verified,sort_order),lx_project_videos(id,kind,youtube_id,is_short,title,thumbnail_url,cover_ref,bathroom_label,sort_order)';
 const inOrder = <T extends {sort_order:number}>(rows:T[]|null)=>[...(rows ?? [])].sort((a,b)=>a.sort_order-b.sort_order);
 export class ProjectsUnavailable extends Error {}
 

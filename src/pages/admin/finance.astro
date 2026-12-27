@@ -3,54 +3,110 @@ import AdminShell from '../../components/admin/AdminShell.astro';
 import '../../styles/business-app.css';
 ---
 <AdminShell title="Finance" active="finance">
+  <div class="bz-row"><button type="button" id="fi-in">Money in</button><button type="button" id="fi-out">Money out</button><button type="button" id="fi-move" class="quiet">Between our accounts</button></div>
+  <nav class="bz-tabs" id="fi-tabs" aria-label="Finance sections"></nav>
   <p id="fi-message" role="status">Loading…</p>
-  <div id="fi" hidden>
-    <section class="bz">
-      <div class="bz-row"><button type="button" id="fi-in">Money in</button><button type="button" id="fi-out">Money out</button><select id="fi-period" aria-label="Period"><option value="all">Since tracking began</option><option value="month">This month</option><option value="week">Last 7 days</option></select></div>
-      <div id="fi-stats"></div>
-    </section>
-    <section class="bz"><h2>We owe</h2><ul id="fi-owe" class="bz-list"></ul></section>
-    <section class="bz"><h2>Owed to us</h2><ul id="fi-due" class="bz-list"></ul></section>
-    <section class="bz"><h2>Agreed contracts still to pay</h2><ul id="fi-contracts" class="bz-list"></ul></section>
-    <section class="bz" id="split"><h2>Money to move between accounts</h2><p>These are plans. Tap “Moved” only after you have really moved the money.</p><ul id="fi-split" class="bz-list"></ul></section>
-    <section class="bz"><h2>Where the money went</h2><ul id="fi-cats" class="bz-list"></ul></section>
-    <section class="bz"><h2>Money in and out</h2><ul id="fi-tx" class="bz-list"></ul></section>
-  </div>
+  <div id="fi"></div>
 </AdminShell>
 <script>
-  import { business, day, esc, isOwner, money, moneyForm, openForm, words, type Row } from '../../lib/business-app';
+  import { ACCOUNTS, business, day, esc, money, moneyForm, myAccess, openForm, words, type Row } from '../../lib/business-app';
+  import { newAttendance, openFile, payPerson, type Ctx } from '../../lib/admin-modules';
   const $ = (id: string) => document.getElementById(id)!;
-  const period = $('fi-period') as HTMLSelectElement;
-  let d: Row = {};
-  const empty = (text: string) => `<li><span>${text}</span></li>`;
-  function from() {
-    if (period.value === 'all' || !d.today) return {};
-    const date = new Date(`${d.today}T00:00:00Z`);
-    if (period.value === 'month') date.setUTCDate(1); else date.setUTCDate(date.getUTCDate() - 6);
-    const iso = date.toISOString().slice(0, 10);
-    return { from: iso > d.start_date ? iso : d.start_date };
+  const root = $('fi'), me = await myAccess(), url = new URLSearchParams(location.search);
+  const TABS: [string, string][] = [['overview', 'Accounts'], ['owed', 'Owed'], ['register', 'All entries'], ['check', 'To check'], ['statements', 'Reports']];
+  const REPORTS: [string, string][] = [['profit_and_loss', 'Profit and loss'], ['balance_sheet', 'Balance sheet'], ['cash_flow', 'Cash flow'], ['account_ledger', 'One account'], ['project', 'One project'], ['person', 'One person'], ['supplier', 'One supplier']];
+  const CODES: [string, string][] = [['1000', 'Cash wallet'], ['1010', 'Bank account'], ['1020', 'Project account'], ['1030', 'Operational account'], ['1040', 'Savings account'], ['1090', 'Account not confirmed'], ['1200', 'Advances given'], ['2000', 'Suppliers and bills'], ['2100', 'Wages owed'], ['2200', 'Loans']];
+  let c: Ctx, tab = 'overview', turn = 0, list: Row[] = [];
+  let report = { statement: 'profit_and_loss', from: '', to: '', project_id: '', account_code: '1000', name: '' }, search = '';
+  const empty = (t: string) => `<li><span>${esc(t)}</span></li>`, say = (t: string) => { $('fi-message').textContent = t; $('fi-message').hidden = !t; };
+  const project = (id: string) => c.projects.find((p) => p.id === id)?.name, code = (k: string) => CODES.find(([x]) => x === k)?.[1] ?? k;
+  const table = (head: [string, boolean?][], rows: (string | null)[][], total?: string[]) => `<div class="bz-scroll" tabindex="0" role="region" aria-label="Report"><table class="bz-table"><thead><tr>${head.map(([h, n]) => `<th${n ? ' class="n"' : ''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((v, i) => `<td${head[i][1] ? ' class="n"' : ''}>${v ?? ''}</td>`).join('')}</tr>`).join('')}${total ? `<tr class="t">${total.map((v, i) => `<td${head[i][1] ? ' class="n"' : ''}>${v}</td>`).join('')}</tr>` : ''}</tbody></table></div>`;
+  const line = (label: string, v: unknown, strong = false) => `<li><div>${strong ? `<strong>${esc(label)}</strong>` : esc(label)}</div><b>${money(v)}</b></li>`;
+  const amount = (t: Row) => Number(t.inflow) > 0 ? `<b class="bz-in">+${money(t.inflow)}</b>` : Number(t.outflow) > 0 ? `<b>−${money(t.outflow)}</b>` : `<b>${money(t.amount)}</b>`;
+
+  const DRAW: Record<string, () => Promise<string>> = {
+    async overview() {
+      const [d] = await Promise.all([business('finance')]), p = d.cash; list = d.allocations;
+      return `<section class="bz" id="cash"><h2>Cash position</h2><div class="bz-stats"><div><span>Total</span><strong>${p.total == null ? 'Not known' : money(p.total)}</strong>${p.total == null && Number(p.known_total) ? `<em>${money(p.known_total)} in counted accounts</em>` : ''}</div></div><ul class="bz-list">${p.accounts.map((a: Row) => `<li><div><strong>${esc(a.name)}</strong><span>${esc([a.known ? a.last_checked ? `Last counted ${day(a.last_checked)}` : 'Starting balance known' : 'Starting balance not known', !a.known && Number(a.recorded_movement) && `${money(a.recorded_movement)} recorded since 20 Dec`].filter(Boolean).join(' · '))}</span></div><div class="bz-end">${a.known ? `<b>${money(a.balance)}</b>` : '<b>Not known</b>'}<button type="button" class="quiet" data-count="${esc(a.name)}">Count</button></div></li>`).join('')}</ul>${Number(p.not_assigned_to_an_account) || p.entries_to_check ? `<p><button type="button" class="quiet" data-tab="check">${p.entries_to_check} entr${p.entries_to_check === 1 ? 'y needs' : 'ies need'} checking</button></p>` : ''}</section>
+        <section class="bz" id="split"><h2>Planned split still to move</h2><p>These are plans. Tap “Moved” only after you have really moved the money.</p><ul class="bz-list">${d.allocations.map((l: Row) => `<li><div><strong>${esc(words(l.account))}</strong><span>${esc(`From ${l.counterparty ?? 'receipt'}, ${day(l.occurred_on)}`)}</span></div><div class="bz-end"><b>${money(l.remaining)}</b><button type="button" class="quiet" data-moved="${esc(l.id)}">Moved</button></div></li>`).join('') || empty('Everything planned has been moved.')}</ul></section>
+        <section class="bz"><h2>Where the money went</h2><p>Since ${esc(day(d.start_date))}.</p><ul class="bz-list">${(d.report.by_category ?? []).filter((x: Row) => Number(x.cash_out) > 0).map((x: Row) => line(words(x.category), x.cash_out, true)).join('') || empty('Nothing spent yet.')}</ul></section>`;
+    },
+    async owed() {
+      const d = await business('finance'), stages = (await business('statement', { statement: 'receivables' })).payment_stages as Row[]; list = d.obligations;
+      const part = (kind: string, act: string, none: string) => { const l = list.filter((o) => o.kind === kind); return `<ul class="bz-list">${l.map((o) => `<li><div><strong>${esc(o.counterparty)}</strong><span>${esc([o.description, project(o.project_id), o.due_date && `Due ${day(o.due_date)}`, !o.verified && 'Amount not confirmed'].filter(Boolean).join(' · '))}</span></div><div class="bz-end"><b>${money(o.outstanding)}</b><button type="button" class="quiet" data-settle="${esc(o.id)}">${act}</button></div></li>`).join('') || empty(none)}${l.length > 1 ? line('Total', l.reduce((n, o) => n + Number(o.outstanding), 0), true) : ''}</ul>`; };
+      return `<section class="bz"><h2>We owe</h2>${part('payable', 'Pay', 'Nothing owed.')}</section><section class="bz"><h2>Agreed contracts still to pay</h2><p>Work agreed with contractors. It becomes a debt as they finish.</p>${part('commitment', 'Pay', 'None.')}</section>
+        <section class="bz"><h2>Clients still to pay</h2><ul class="bz-list">${stages.map((x) => `<li><div><strong><a href="/admin/sites?p=${esc(x.project_id)}#payments">${esc(x.project)}</a></strong><span>${esc([x.label, x.due_date && `Due ${day(x.due_date)}`].filter(Boolean).join(' · '))}${x.status === 'overdue' ? ' · <b class="bz-late">Late</b>' : ''}</span></div><b>${money(Number(x.amount) - Number(x.paid))}</b></li>`).join('') || empty('No payment stages are set on active projects.')}</ul>${list.some((o) => o.kind === 'receivable') ? `<h3>Other money owed to us</h3>${part('receivable', 'Received', '')}` : ''}</section>`;
+    },
+    async register() {
+      const d = await business('statement', { statement: 'register' }); list = d.transactions;
+      return `<section class="bz"><div class="bz-tools"><input type="search" id="fi-find" aria-label="Search entries" placeholder="Search name, type or number" value="${esc(search)}" /></div><ul class="bz-list" id="fi-rows"></ul></section>`;
+    },
+    async check() {
+      const [d, f] = await Promise.all([business('statement', { statement: 'register' }), business('finance')]); list = d.transactions.filter((t: Row) => t.verification === 'needs_reconciliation' && !t.voided_at);
+      const debts = f.obligations.filter((o: Row) => !o.verified);
+      return `<section class="bz"><h2>Entries to check (${list.length})</h2><p>Say which account each one used. Then your balances can be trusted.</p><ul class="bz-list">${list.map((t) => `<li><div><strong>${esc(t.counterparty ?? words(t.kind))}</strong><span>${esc([day(t.occurred_on), words(t.kind), t.category, project(t.project_id), t.cash_code !== '1090' && code(t.cash_code)].filter(Boolean).join(' · '))}</span></div><div class="bz-end">${amount(t)}<button type="button" class="quiet" data-review="${esc(t.id)}">Check</button></div></li>`).join('') || empty('Everything is checked.')}</ul></section>
+        <section class="bz"><h2>Debts to confirm (${debts.length})</h2><ul class="bz-list">${debts.map((o: Row) => `<li><div><strong>${esc(o.counterparty)}</strong><span>${esc([o.id, o.description].filter(Boolean).join(' · '))}</span></div><div class="bz-end"><b>${money(o.outstanding)}</b><button type="button" class="quiet" data-verify="${esc(o.id)}">Correct</button></div></li>`).join('') || empty('All confirmed.')}</ul></section>`;
+    },
+    async statements() {
+      const s = report.statement, args = Object.fromEntries(Object.entries(report).filter(([k, v]) => v && (['statement', 'from', 'to'].includes(k) || (k === 'project_id' && ['project', 'profit_and_loss'].includes(s)) || (k === 'account_code' && s === 'account_ledger') || (k === 'name' && ['person', 'supplier'].includes(s)))));
+      const need = (s === 'project' && !report.project_id) || (['person', 'supplier'].includes(s) && !report.name), opt = (l: [string, string][], v: string) => l.map(([k, t]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
+      const ask = `<section class="bz"><div class="bz-tools"><select name="statement" aria-label="Report">${opt(REPORTS, s)}</select>${['project', 'profit_and_loss'].includes(s) ? `<select name="project_id" aria-label="Project"><option value="">${s === 'project' ? 'Choose project' : 'Whole company'}</option>${opt(c.projects.map((p) => [p.id, p.name]), report.project_id)}</select>` : ''}${s === 'account_ledger' ? `<select name="account_code" aria-label="Account">${opt(CODES, report.account_code)}</select>` : ''}${s === 'person' ? `<select name="name" aria-label="Person"><option value="">Choose person</option>${opt((c.people ?? []).map((p) => [p.name, p.name]), report.name)}</select>` : ''}${s === 'supplier' ? `<input name="name" aria-label="Supplier name" placeholder="Supplier name" value="${esc(report.name)}" />` : ''}${['person', 'supplier', 'project'].includes(s) ? '' : `<label>From <input type="date" name="from" value="${esc(report.from)}" /></label><label>To <input type="date" name="to" value="${esc(report.to)}" /></label>`}</div></section>`;
+      if (need) return ask;
+      let d: Row; try { d = await business('statement', args); } catch (e) { return `${ask}<p class="bz-late">${esc((e as Error).message)}</p>`; }
+      const span = `<p>${esc(day(d.from))} to ${esc(day(d.to))}.${d.basis ? ` ${esc(d.basis)}` : ''}</p>`, box = (t: string, body: string) => `<section class="bz"><h2>${esc(t)}</h2>${body}</section>`, ul = (rows: string) => `<ul class="bz-list">${rows}</ul>`;
+      const bodies: Record<string, () => string> = {
+        profit_and_loss: () => { const g = (f: (l: Row) => boolean) => d.lines.filter(f).map((l: Row) => line(l.name, l.amount)).join(''); return box('Profit and loss', `${span}<h3>Income</h3>${ul(g((l) => l.type === 'income') + line('Total income', d.income, true))}<h3>Direct job costs</h3>${ul(g((l) => l.grp === 'direct') + line('Gross profit', d.gross_profit, true))}<h3>Running costs</h3>${ul(g((l) => l.grp === 'overhead') + line('Operating profit', d.operating_profit, true))}<h3>Finance costs</h3>${ul(g((l) => l.grp === 'finance') + line('Net profit', d.net_profit, true))}`); },
+        balance_sheet: () => box('Balance sheet', `${d.complete ? '' : '<p class="bz-late">Not complete yet: some accounts have no starting balance.</p>'}<p>On ${esc(day(d.to))}.</p>${[['What we have', 'assets', 'total_assets'], ['What we owe', 'liabilities', 'total_liabilities'], ['What belongs to the owner', 'equity', 'total_equity']].map(([t, k, n]) => `<h3>${t}</h3>${ul(d[k].map((l: Row) => line(`${l.name}${l.starting_balance_known === false ? ' (movement only)' : ''}`, l.amount)).join('') + line('Total', d[n], true))}`).join('')}`),
+        cash_flow: () => box('Cash flow', `${span}${['operating', 'financing'].map((g) => `<h3>${g === 'operating' ? 'Running the business' : 'Loans and owner'}</h3>${ul(d.lines.filter((l: Row) => l.g === g).map((l: Row) => line(l.name, l.v)).join('') + line('Total', d[g], true))}`).join('')}${ul(line('Change in cash', d.net_change, true))}`),
+        account_ledger: () => box(d.account.name, `${d.account.is_cash && d.account.opening_balance == null ? '<p class="bz-late">The starting balance is not known, so the last column is movement, not the real balance.</p>' : ''}${span}${table([['Date'], ['Details'], ['In', true], ['Out', true], ['Balance', true]], d.entries.map((e: Row) => [esc(day(e.entry_date)), esc([words(e.memo), e.source_id].filter(Boolean).join(' · ')), Number(e.debit) ? money(e.debit) : '', Number(e.credit) ? money(e.credit) : '', money(e.balance)]))}`),
+        project: () => box(project(report.project_id) ?? 'Project', `<div class="bz-stats"><div><span>Contract now</span><strong>${d.money.revised_contract == null ? 'Not set' : money(d.money.revised_contract)}</strong></div><div><span>Received</span><strong>${money(d.money.received)}</strong></div><div><span>Cost since 20 Dec</span><strong>${money(d.money.recorded_cost)}</strong></div>${d.estimated_cost ? `<div><span>Estimated cost</span><strong>${money(d.estimated_cost)}</strong></div>` : ''}</div><h3>Costs</h3>${ul(d.costs.map((x: Row) => line(x.name, x.amount)).join('') || empty('No costs recorded.'))}<h3>Entries</h3>${rows(d.transactions)}`),
+        person: () => box(d.person.name, `<div class="bz-stats"><div><span>Wages we owe</span><strong>${money(d.wages_owed)}</strong></div><div><span>Advances to settle</span><strong>${money(d.advances_to_settle)}</strong></div><div><span>Other owed</span><strong>${money(d.other_owed)}</strong></div><div><span>Days recorded</span><strong>${Number(d.days_worked)}</strong></div></div><div class="bz-row"><button type="button" data-payperson="${esc(d.person.name)}">Pay</button><button type="button" class="quiet" data-workday>Add work day</button></div><p>${esc(d.note)}</p>${d.contracts.length ? `<h3>Contracts</h3>${ul(d.contracts.map((x: Row) => `<li><div><strong>${esc(x.description ?? project(x.project_id) ?? x.id)}</strong><span>${money(x.paid)} paid of ${money(x.agreed)}</span></div><b>${money(x.left)} left</b></li>`).join(''))}` : ''}<h3>Payments</h3>${rows(d.payments)}${d.attendance.length ? `<h3>Work days</h3>${ul(d.attendance.map((x: Row) => `<li><div><strong>${esc(day(x.work_date))}</strong><span>${esc([`${Number(x.day_fraction)} day`, project(x.project_id), x.already_paid && 'Paid'].filter(Boolean).join(' · '))}</span></div><b>${money(Number(x.rate) * Number(x.day_fraction) + Number(x.allowance ?? 0))}</b></li>`).join(''))}` : ''}`),
+        supplier: () => box(d.supplier, `<div class="bz-stats"><div><span>We owe</span><strong>${money(d.owed)}</strong></div></div><h3>Bills</h3>${ul(d.bills.map((x: Row) => `<li><div><strong>${esc(x.description ?? x.id)}</strong><span>${esc(`${words(x.status)}, ${money(x.settled)} paid`)}</span></div><b>${money(x.amount)}</b></li>`).join('') || empty('No bills.'))}<h3>Payments</h3>${ul(d.payments.map((x: Row) => `<li><div><strong>${esc(day(x.occurred_on))}</strong><span>${esc(x.category ?? '')}</span></div><b>${money(x.amount)}</b></li>`).join('') || empty('No payments.'))}`),
+      };
+      return ask + bodies[s]();
+    },
+  };
+  const rows = (l: Row[]) => `<ul class="bz-list">${l.map((t) => `<li><div><strong>${esc(t.counterparty ?? words(t.kind))}</strong><span>${esc([day(t.occurred_on), words(t.kind), t.category].filter(Boolean).join(' · '))}</span></div>${amount(t)}</li>`).join('') || empty('No entries.')}</ul>`;
+  function register() {
+    const q = search.toLowerCase(), shown = list.filter((t) => [t.id, t.counterparty, t.category, words(t.kind), project(t.project_id), t.notes, code(t.cash_code)].join(' ').toLowerCase().includes(q));
+    $('fi-rows').innerHTML = shown.map((t) => `<li><div><strong>${t.voided_at ? '<s>' : ''}${esc(t.counterparty ?? words(t.kind))}${t.voided_at ? '</s>' : ''}</strong><span>${esc([day(t.occurred_on), words(t.kind), t.category, project(t.project_id), code(t.cash_code) + (t.to_code ? ` to ${code(t.to_code)}` : ''), t.id].filter(Boolean).join(' · '))}${t.voided_at ? `<br>Cancelled: ${esc(t.void_reason ?? '')}` : t.verification === 'needs_reconciliation' ? '<br>To check' : ''}</span></div><div class="bz-end">${amount(t)}${t.voided_at ? '' : `<button type="button" class="quiet" data-entry="${esc(t.id)}" aria-label="Open ${esc(t.id)}">Open</button>`}</div></li>`).join('') || empty('Nothing matches.');
   }
-  async function load() {
-    try { d = await business('finance', from()); } catch (e) { $('fi-message').textContent = (e as Error).message; return; }
-    const r = d.report, name = (id: string) => d.projects.find((p: Row) => p.id === id)?.name, sum = (kind: string) => d.obligations.filter((o: Row) => o.kind === kind).reduce((n: number, o: Row) => n + Number(o.outstanding), 0);
-    $('fi-stats').innerHTML = `<div class="bz-stats"><div><span>Money in</span><strong>${money(r.cash_in)}</strong></div><div><span>Money out</span><strong>${money(r.cash_out)}</strong></div><div><span>Difference</span><strong>${money(r.net_cash_movement)}</strong></div><div><span>From clients</span><strong>${money(r.client_and_site_visit_receipts)}</strong></div><div><span>From loans</span><strong>${money(r.loans_in)}</strong></div><div><span>We owe</span><strong>${money(sum('payable'))}</strong></div></div><p>${esc(day(r.from))} to ${esc(day(r.to))}. This is cash moved, not profit or your bank balance.</p>`;
-    const owed = (kind: string, action: string) => d.obligations.filter((o: Row) => o.kind === kind).map((o: Row) => `<li><div><strong>${esc(o.counterparty)}</strong><span>${esc([o.description, o.due_date && `Due ${day(o.due_date)}`, !o.verified && 'Amount not confirmed'].filter(Boolean).join(' · '))}</span></div><div class="bz-end"><b>${money(o.outstanding)}</b><button type="button" class="quiet" data-settle="${esc(o.id)}">${action}</button></div></li>`).join('');
-    $('fi-owe').innerHTML = owed('payable', 'Pay') || empty('Nothing owed.');
-    $('fi-due').innerHTML = owed('receivable', 'Received') || empty('Nothing due.');
-    $('fi-contracts').innerHTML = owed('commitment', 'Pay') || empty('None.');
-    $('fi-split').innerHTML = d.allocations.map((l: Row) => `<li><div><strong>${esc(words(l.account))}</strong><span>${esc(`From ${l.counterparty ?? 'receipt'}, ${day(l.occurred_on)}`)}</span></div><div class="bz-end"><b>${money(l.remaining)}</b><button type="button" class="quiet" data-moved="${esc(l.id)}">Moved</button></div></li>`).join('') || empty('Everything planned has been moved.');
-    $('fi-cats').innerHTML = (r.by_category ?? []).filter((c: Row) => Number(c.cash_out) > 0).map((c: Row) => `<li><div><strong>${esc(words(c.category))}</strong></div><b>${money(c.cash_out)}</b></li>`).join('') || empty('Nothing spent in this period.');
-    $('fi-tx').innerHTML = d.transactions.map((t: Row) => `<li><div><strong>${esc(t.counterparty ?? words(t.kind))}</strong><span>${esc([day(t.occurred_on), words(t.kind), t.category, name(t.project_id)].filter(Boolean).join(' · '))}</span></div><div class="bz-end">${Number(t.inflow) > 0 ? `<b class="bz-in">+${money(t.inflow)}</b>` : `<b>−${money(t.outflow)}</b>`}<button type="button" class="quiet" data-void="${esc(t.id)}" aria-label="Cancel this entry: ${esc(t.counterparty ?? t.kind)}">Fix</button></div></li>`).join('') || empty('Nothing recorded in this period.');
-    $('fi').hidden = false; $('fi-message').textContent = '';
+  async function draw() {
+    const my = ++turn; say('Loading…'); document.querySelectorAll<HTMLElement>('#fi-tabs button').forEach((b) => { b.setAttribute('aria-pressed', String(b.dataset.tab === tab)); if (b.dataset.tab === tab) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
+    try { const html = await DRAW[tab](); if (my !== turn) return; root.innerHTML = html; if (tab === 'register') register(); say(''); } catch (e) { if (my === turn) say((e as Error).message); }
   }
-  $('fi-in').addEventListener('click', () => moneyForm('in', d as any, load));
-  $('fi-out').addEventListener('click', () => moneyForm('out', d as any, load));
-  period.addEventListener('change', load);
-  $('fi').addEventListener('click', (event) => {
-    const data = (event.target as HTMLElement).closest<HTMLElement>('button')?.dataset ?? {};
-    if (data.settle) { const o = d.obligations.find((x: Row) => x.id === data.settle); moneyForm(o.kind === 'receivable' ? 'in' : 'out', d as any, load, o); }
-    if (data.moved) { const l = d.allocations.find((x: Row) => x.id === data.moved); openForm({ title: `Moved to ${words(l.account)}`, note: 'Record this only after the money has really moved.', op: 'record_allocation_transfer', args: { allocation_id: l.id }, fields: [{ name: 'amount', label: 'Amount moved (LKR)', type: 'number', value: String(l.remaining), required: true }, { name: 'transferred_on', label: 'Date', type: 'date', value: d.today, max: d.today, required: true }], done: load }); }
-    if (data.void) { const t = d.transactions.find((x: Row) => x.id === data.void); openForm({ title: 'Cancel this entry', note: `${t.counterparty ?? words(t.kind)}, ${money(Number(t.inflow) || t.outflow)}, ${day(t.occurred_on)}. It stays in the history but no longer counts. Then record the right one.`, button: 'Cancel entry', op: 'correct_transaction', args: { id: t.id }, fields: [{ name: 'reason', label: 'What was wrong', required: true }], done: load }); }
+  const go = (t: string) => { tab = t; history.replaceState(null, '', `?s=${t}`); root.innerHTML = ''; return draw(); };
+  function entry(t: Row) {
+    const box = document.createElement('dialog'); box.className = 'bz-dialog'; const receipt = ['client_receipt', 'site_visit_receipt'].includes(t.kind);
+    box.innerHTML = `<h2>${esc(t.counterparty ?? words(t.kind))}</h2><dl class="bz-facts">${[['Number', t.id], ['Date', day(t.occurred_on)], ['Amount', money(Number(t.inflow) || Number(t.outflow) || t.amount)], ['Type', words(t.kind)], ['Account', code(t.cash_code)], ['Category', t.category], ['Project', project(t.project_id)], ['Note', t.notes], ['Recorded by', words(t.source)], ['Status', words(t.verification)]].filter(([, v]) => v).map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><div class="bz-row">${receipt ? `<a href="/admin/quote?receipt=${esc(t.id)}">Receipt PDF</a>` : ''}${t.document_id ? '<button type="button" class="quiet" data-x="doc">Open bill</button>' : ''}<button type="button" class="quiet" data-x="review">Set account or category</button><button type="button" class="quiet" data-x="void">Cancel entry</button><button type="button" class="quiet" data-x="close">Close</button></div>`;
+    document.body.append(box); box.showModal(); box.addEventListener('close', () => box.remove());
+    box.addEventListener('click', (e) => { const x = (e.target as HTMLElement).dataset.x; if (!x) return; box.close(); if (x === 'doc') openFile(t.document_id); if (x === 'review') review(t); if (x === 'void') cancel(t); });
+  }
+  const review = (t: Row) => openForm({ title: `${t.counterparty ?? words(t.kind)}, ${money(Number(t.inflow) || Number(t.outflow) || t.amount)}`, note: `${day(t.occurred_on)}, ${words(t.kind).toLowerCase()}${t.notes ? `. ${t.notes}` : ''}`, op: 'review_transaction', args: { id: t.id }, fields: [{ name: 'account', label: Number(t.inflow) > 0 ? 'Money went into' : 'Paid from', type: 'select', options: ACCOUNTS, value: t.cash_code === '1090' ? '' : code(t.cash_code) }, { name: 'category', label: 'Category', value: t.category ?? '' }, { name: 'note', label: 'Note' }, { name: 'confirmed', label: 'I have checked this entry', type: 'checkbox' }], map: (v) => ({ ...v, confirmed: v.confirmed === 'yes' }), done: draw });
+  const cancel = (t: Row) => openForm({ title: 'Cancel this entry', note: `${t.counterparty ?? words(t.kind)}, ${money(Number(t.inflow) || Number(t.outflow) || t.amount)}, ${day(t.occurred_on)}. It stays in the history but no longer counts. Then record the right one.`, button: 'Cancel entry', op: 'correct_transaction', args: { id: t.id }, fields: [{ name: 'reason', label: 'What was wrong', required: true }], done: draw });
+  $('fi-in').addEventListener('click', () => c && moneyForm('in', c, draw)); $('fi-out').addEventListener('click', () => c && moneyForm('out', c, draw));
+  $('fi-move').addEventListener('click', () => c && openForm({ title: 'Between our accounts', note: 'Not income and not spending. Record it after you have moved it.', op: 'record_transaction', args: { kind: 'transfer' }, fields: [{ name: 'amount', label: 'Amount (LKR)', type: 'number', required: true }, { name: 'from_account', label: 'From', type: 'select', options: ACCOUNTS.slice(1) }, { name: 'to_account', label: 'To', type: 'select', options: ACCOUNTS.slice(1), value: 'Operational account' }, { name: 'occurred_on', label: 'Date', type: 'date', value: c.today, max: c.today, required: true }, { name: 'notes', label: 'Note (optional)' }], done: draw }));
+  $('fi-tabs').addEventListener('click', (e) => { const t = (e.target as HTMLElement).dataset.tab; if (t) go(t); });
+  root.addEventListener('input', (e) => { const t = e.target as HTMLInputElement; if (t.id === 'fi-find') { search = t.value; register(); } });
+  root.addEventListener('change', (e) => { const t = e.target as HTMLInputElement; if (!(t.name in report)) return; report = { ...report, [t.name]: t.value, ...(t.name === 'statement' ? { name: '' } : {}) }; draw(); });
+  root.addEventListener('click', (event) => {
+    const data = (event.target as HTMLElement).closest<HTMLElement>('button')?.dataset ?? {}, of = (id: string) => list.find((x) => x.id === id)!;
+    if (data.tab) go(data.tab);
+    if (data.settle) { const o = of(data.settle); moneyForm(o.kind === 'receivable' ? 'in' : 'out', c, draw, o); }
+    if (data.moved) { const l = of(data.moved); openForm({ title: `Moved to ${words(l.account)}`, note: 'Record this only after the money has really moved.', op: 'record_allocation_transfer', args: { allocation_id: l.id }, fields: [{ name: 'amount', label: 'Amount moved (LKR)', type: 'number', value: String(l.remaining), required: true }, { name: 'transferred_on', label: 'Date', type: 'date', value: c.today, max: c.today, required: true }], done: draw }); }
+    if (data.count) openForm({ title: `${data.count}: count it`, note: 'Enter exactly what you counted or saw in the bank app. First check the entries that have no account, or this balance will change when you fix them.', op: 'record_account_balance', args: { account: data.count }, fields: [{ name: 'balance', label: 'Balance (LKR)', type: 'number', min: '-100000000', required: true }, { name: 'date', label: 'On', type: 'date', value: c.today, max: c.today, required: true }, { name: 'is_opening', label: 'This was the balance at the start of 20 December', type: 'checkbox' }], map: (v) => ({ ...v, is_opening: v.is_opening === 'yes' }), done: draw });
+    if (data.review) review(of(data.review)); if (data.entry) entry(of(data.entry));
+    if (data.verify) openForm({ title: `Debt ${data.verify}`, note: 'Confirm it with the person first.', op: 'save_obligation', args: { id: data.verify, verified: true }, button: 'Confirm', fields: [{ name: 'amount', label: 'Full amount agreed (LKR), only if it is different', type: 'number' }, { name: 'due_date', label: 'Due', type: 'date' }, { name: 'notes', label: 'Note' }], done: draw });
+    if (data.payperson) payPerson({ ...c, reload: draw }, data.payperson); if ('workday' in data) newAttendance({ ...c, reload: draw });
   });
-  if (await isOwner()) await load(); else $('fi-message').textContent = 'Finance is open to the owner account only.';
+  if (!me.modules.includes('finance')) { document.querySelectorAll<HTMLElement>('.bz-row').forEach((x) => { x.hidden = true; x.style.display = 'none'; }); say('Your account cannot open finance.'); }
+  else try {
+    c = { ...(await business('options')), modules: me.modules, reload: draw } as Ctx;
+    $('fi-tabs').innerHTML = TABS.map(([k, l]) => `<button type="button" data-tab="${k}">${l}</button>`).join('');
+    const s = url.get('s') ?? 'overview'; search = url.get('find') ?? '';
+    if (REPORTS.some(([k]) => k === s)) { tab = 'statements'; report = { ...report, statement: s, account_code: url.get('code') ?? '1000', name: url.get('name') ?? '', project_id: url.get('project') ?? '' }; }
+    else tab = ['payables', 'receivables'].includes(s) ? 'owed' : TABS.some(([k]) => k === s) ? s : 'overview';
+    await draw(); if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+  } catch (e) { say((e as Error).message); }
 </script>
+<style is:global>.bz-tools label{display:flex;align-items:center;gap:8px;font-size:15px}</style>

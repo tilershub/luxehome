@@ -17,3 +17,13 @@ test('the admin app only covers /admin and its icons exist', () => {
   for (const icon of app.icons) assert.ok(existsSync('public' + icon.src));
 });
 test('the admin app never stores pages or records on the phone', () => assert.doesNotMatch(readFileSync('public/admin-sw.js', 'utf8'), /caches\.|indexedDB/));
+test('home-screen shortcuts open real quick actions', () => {
+  const tools = readFileSync('src/components/admin/AdminTools.astro', 'utf8');
+  const { shortcuts } = JSON.parse(readFileSync('public/admin.webmanifest', 'utf8'));
+  assert.ok(shortcuts.length >= 8);
+  for (const s of shortcuts) assert.ok(tools.includes(`['${s.url.split('do=')[1]}',`), s.name);
+});
+test('customer documents never receive costs, commission or margin', () => {
+  assert.doesNotMatch(readFileSync('src/lib/admin-pdf.ts', 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''), /cost_total|unit_cost|unit_price|commission_lkr|net_margin|\.notes\b/);
+  assert.doesNotMatch(readFileSync('src/pages/admin/quote.astro', 'utf8').match(/const safe = .*/)[0], /cost_total|unit_cost|unit_price|commission|margin|'notes'/);
+});

@@ -2,20 +2,66 @@
   "id": "/admin",
   "name": "LUXEhome Admin",
   "short_name": "LUXEhome",
-  "description": "Enquiries, projects and proposals for the LUXEhome team.",
+  "description": "Customers, projects, money and tasks for the LUXEhome team.",
   "start_url": "/admin",
   "scope": "/admin",
   "display": "standalone",
   "background_color": "#f7f3eb",
   "theme_color": "#253029",
   "icons": [
-    { "src": "/admin-app/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/admin-app/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/admin-app/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "/admin-app/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/admin-app/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/admin-app/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "shortcuts": [
-    { "name": "Enquiries", "url": "/admin/enquiries" },
-    { "name": "Sites", "url": "/admin/sites" },
-    { "name": "Finance", "url": "/admin/finance" }
+    {
+      "name": "Money out",
+      "url": "/admin?do=money-out"
+    },
+    {
+      "name": "Money in",
+      "url": "/admin?do=money-in"
+    },
+    {
+      "name": "New customer",
+      "url": "/admin?do=lead"
+    },
+    {
+      "name": "Site visit",
+      "url": "/admin?do=visit"
+    },
+    {
+      "name": "Site photos",
+      "url": "/admin?do=photos"
+    },
+    {
+      "name": "Site update",
+      "url": "/admin?do=update"
+    },
+    {
+      "name": "Pay a person",
+      "url": "/admin?do=pay"
+    },
+    {
+      "name": "Material bought",
+      "url": "/admin?do=material"
+    },
+    {
+      "name": "Check cash",
+      "url": "/admin?do=cash"
+    }
   ]
 }

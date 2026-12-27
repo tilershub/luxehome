@@ -1,12 +1,12 @@
 ---
 /* First thing on the admin home: who is waiting, and phone alerts. */
 ---
-<section class="ep" id="ep" aria-labelledby="ep-title">
+<section class="ep" id="ep" data-need="website" aria-labelledby="ep-title">
   <div class="ep-head"><h2 id="ep-title">New enquiries</h2><a href="/admin/enquiries">All enquiries →</a></div>
   <div id="ep-list" class="ep-list" aria-live="polite"><p>Loading…</p></div>
 </section>
 <slot />
-<section class="ep ep-app" aria-labelledby="ep-app-title">
+<section class="ep ep-app" data-need="website" aria-labelledby="ep-app-title">
   <h2 id="ep-app-title">Alerts on this device</h2>
   <p id="ep-app-text">Checking alerts…</p>
   <div class="ep-actions">

@@ -342,7 +342,7 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
               <h3>{u.title}{u.room && <small> · {u.room}</small>}</h3>
               {u.note && <p>{u.note}</p>}
               {(u.issue || u.fix) && <div class="ps-callout"><div class="ps-callout-title">What we found and how we handled it</div>{u.issue && <p><strong>Found:</strong> {u.issue}</p>}{u.fix && <p><strong>Solution:</strong> {u.fix}</p>}</div>}
-              {u.photos.length > 0 && <div class="ps-photos ps-photos--small">{u.photos.map((p) => <a href={p.image_url} data-zoom data-caption={caption(p) || u.title}><img src={p.variants?.small ?? p.image_url} srcset={srcset(p)} sizes="160px" width={p.width ?? 480} height={p.height ?? 360} alt={p.caption || `${project.title}, ${u.title}`} loading="lazy" decoding="async" /></a>)}</div>}
+              {u.photos.length > 0 && <div class="ps-photos ps-photos--small">{u.photos.map((p) => <a href={p.image_url} data-zoom data-caption={caption(p) || u.title}><img src={p.variants?.small ?? p.image_url} srcset={srcset(p)} sizes="160px" width={p.width ?? 480} height={p.height ?? 360} alt={p.alt_text || p.caption || `${project.title}, ${u.title}`} loading="lazy" decoding="async" /></a>)}</div>}
             </li>
           ))}</ol>;
           return part ? <details class="ps-more"><summary>Show {rows.length} {ongoing ? 'earlier' : 'more'} {rows.length === 1 ? 'update' : 'updates'}</summary>{list}</details> : list;
@@ -382,7 +382,7 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
                       <div class="ps-room-substage">
                         {['Construction', 'Tests'].includes(stage.name) && <h3>{group.name}</h3>}
                         {photoBatches(group.photos).map((batch, bi) => {
-                          const gallery = <div class="ps-photos">{batch.map((p) => <a href={p.image_url} data-zoom data-caption={caption(p) || group.name}><img src={p.variants?.medium ?? p.image_url} srcset={srcset(p)} sizes="(max-width: 600px) 50vw, 280px" width={p.width ?? 480} height={p.height ?? 360} alt={p.caption || `${project.title}, ${group.name}`} loading="lazy" decoding="async" />{p.caption && <span>{p.caption}</span>}{p.taken_on && <time datetime={p.taken_on}>{plainDate(p.taken_on)}</time>}</a>)}</div>;
+                          const gallery = <div class="ps-photos">{batch.map((p) => <a href={p.image_url} data-zoom data-caption={caption(p) || group.name}><img src={p.variants?.medium ?? p.image_url} srcset={srcset(p)} sizes="(max-width: 600px) 50vw, 280px" width={p.width ?? 480} height={p.height ?? 360} alt={p.alt_text || p.caption || `${project.title}, ${group.name}`} loading="lazy" decoding="async" />{p.caption && <span>{p.caption}</span>}{p.taken_on && <time datetime={p.taken_on}>{plainDate(p.taken_on)}</time>}</a>)}</div>;
                           return bi === 0 ? gallery : <details class="ps-room-batch"><summary>More photographs · {bi * 8 + 1}–{bi * 8 + batch.length} of {group.photos.length}</summary>{gallery}</details>;
                         })}
                       </div>

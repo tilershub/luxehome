@@ -1,0 +1,128 @@
+---
+import AdminShell from '../../components/admin/AdminShell.astro';
+import '../../styles/business-app.css';
+---
+<AdminShell title="Quotation" active="quotes">
+  <p id="qt-message" role="status">Loading…</p>
+  <div id="qt"></div>
+</AdminShell>
+<script>
+  import { business, day, esc, money, myAccess, notice, openForm, words, type Row } from '../../lib/business-app';
+  import { deliver, plain, quotationPdf, receiptPdf, warrantyPdf } from '../../lib/admin-pdf';
+  const root = document.getElementById('qt')!, msg = document.getElementById('qt-message')!, url = new URLSearchParams(location.search), me = await myAccess();
+  const say = (t: string) => { msg.textContent = t; msg.hidden = !t; };
+  const pct = (v: unknown) => `${Math.round(Number(v) * 1000) / 10}%`;
+  const heading = (t: string) => { document.querySelector('header h1')!.textContent = t; };
+  const inside = (r: Row) => `<div class="bz-stats"><div><span>Our cost</span><strong>${money(r.cost)}</strong></div><div><span>Commission</span><strong>${money(r.commission)}</strong></div><div><span>Profit left</span><strong>${money(r.profit)}</strong></div><div><span>Margin</span><strong>${pct(r.margin)}</strong></div>${r.least ? `<div><span>Lowest price allowed</span><strong>${money(r.least)}</strong></div>` : ''}</div>`;
+
+  // ── Receipts and warranty certificates share this page ──────────────────
+  async function paper(kind: 'receipt' | 'warranty', id: string) {
+    const r = await business('paper', { kind, id }).catch((e) => { throw e; }); heading(kind === 'receipt' ? 'Payment receipt' : 'Warranty certificate');
+    if (!r || (kind === 'warranty' && !r.warranties.length)) return say(kind === 'receipt' ? 'A receipt can be made only for money received from a client.' : 'This project has no active warranty yet. It starts when you hand the project over.');
+    root.innerHTML = kind === 'receipt'
+      ? `<section class="bz"><h2>${esc(r.customer ?? r.transaction.counterparty)}</h2><p>${money(r.transaction.amount)}, ${esc(day(r.transaction.occurred_on))}${r.project ? ` · ${esc(r.project)}` : ''}</p><div class="bz-row"><button type="button">Get PDF</button></div></section>`
+      : `<section class="bz"><h2>${esc(r.project.name)}</h2><ul class="bz-list">${r.warranties.map((w: Row) => `<li><div><strong>${esc(words(w.cover))}</strong><span>${esc(`${day(w.starts_on)} to ${day(w.ends_on)}`)}</span></div></li>`).join('')}</ul><div class="bz-row"><button type="button">Get PDF</button></div></section>`;
+    say(''); root.querySelector('button')!.addEventListener('click', async () => deliver(await (kind === 'receipt' ? receiptPdf(r) : warrantyPdf(r))));
+  }
+
+  // ── One saved quotation ─────────────────────────────────────────────────
+  async function view(id: string) {
+    const r = await business('quote', { id }); if (!r?.quotation) return say('No quotation with that number.');
+    const q = r.quotation, open = ['draft', 'sent'].includes(q.status), priced = Boolean(q.inputs && Object.keys(q.inputs).length);
+    heading(`Quotation ${q.id}`);
+    const floor = (await business('rates')).minimum_margin ?? 0.11, low = Number(q.net_margin) < Number(floor);
+    root.innerHTML = `<section class="bz"><div class="bz-head"><h2>${esc(r.customer?.name ?? 'No customer yet')}</h2><span class="bz-badge ${q.status === 'approved' ? 'good' : q.status === 'sent' ? 'wait' : ''}">${esc(words(q.status))}</span></div>
+      <p>${esc([q.title, r.options.length > 1 && q.option_label, q.revision > 1 && `Revision ${q.revision}`, q.sent_on && `Sent ${day(q.sent_on)}`, q.valid_until && `Valid until ${day(q.valid_until)}`].filter(Boolean).join(' · '))}</p>
+      <div class="bz-stats"><div><span>Client pays</span><strong>${money(q.net_price)}</strong></div>${Number(q.discount_lkr) > 0 ? `<div><span>Discount given</span><strong>${money(q.discount_lkr)}</strong></div>` : ''}</div>
+      <div class="bz-row"><button type="button" data-do="pdf">Get PDF for the client</button>${q.status === 'draft' ? '<button type="button" class="quiet" data-do="sent">I sent it</button>' : ''}${q.status === 'sent' ? '<button type="button" data-do="accept">Client accepted</button><button type="button" class="quiet" data-do="rejected">Client declined</button>' : ''}${open && priced ? `<button type="button" class="quiet" data-do="edit">${q.status === 'sent' ? 'Revise' : 'Change'}</button><button type="button" class="quiet" data-do="option">Add another option</button>` : ''}</div>
+      ${!priced && open ? '<p>This one was priced by hand. Ask ChatGPT to change it.</p>' : ''}${q.status === 'approved' ? `<p>Locked, because the client accepted it. ${q.project_id ? `<a href="/admin/sites?p=${esc(q.project_id)}">Open the project →</a>` : ''}</p>` : ''}</section>
+      <section class="bz"><h2>What the client sees</h2>${grouped(q.items)}${q.materials_note ? `<p>${esc(q.materials_note)}</p>` : ''}${q.exclusions?.length ? `<h3>Not included</h3><p>${esc(q.exclusions.join(', '))}</p>` : ''}<h3>Payments</h3><ul class="bz-list">${(q.payment_schedule ?? []).map((x: Row) => `<li><div><strong>${esc(x.stage ?? x.label)}</strong></div><b>${money(x.amount)}</b></li>`).join('')}</ul></section>
+      ${r.options.length > 1 ? `<section class="bz"><h2>Options</h2><ul class="bz-list">${r.options.map((o: Row) => `<li><div><strong>${o.id === q.id ? esc(o.label) : `<a href="?id=${esc(o.id)}">${esc(o.label)}</a>`}</strong><span>${esc(o.note ?? '')}</span></div><b>${money(o.net_price)}</b></li>`).join('')}</ul></section>` : ''}
+      <section class="bz"><h2>Only for you</h2><p>None of this is in the PDF.</p>${low ? `<p class="bz-late">${Number(q.net_margin) < 0 ? 'This quotation loses money.' : `The margin is below ${pct(floor)}.`}</p>` : ''}${inside({ cost: q.cost_total, commission: q.commission_lkr, profit: q.net_price - q.commission_lkr - q.cost_total, margin: q.net_margin })}${q.notes ? `<p>${esc(q.notes)}</p>` : ''}</section>`;
+    say('');
+    root.onclick = async (e) => {
+      const act = (e.target as HTMLElement).closest<HTMLElement>('[data-do]')?.dataset.do, again = () => view(id);
+      if (act === 'pdf') { const { items, customer, options, ...rest } = r; void items; await deliver(await quotationPdf({ ...rest, customer, options, quotation: safe(q) })); }
+      if (act === 'sent') openForm({ title: 'Quotation sent', op: 'decide_quotation', args: { id, status: 'sent' }, fields: [{ name: 'date', label: 'Sent on', type: 'date', value: r.today, max: r.today, required: true }, ...(low ? [{ name: 'below_margin_reason', label: 'Why send it below the lowest margin', required: true }] : [])], done: again });
+      if (act === 'rejected') openForm({ title: 'Client declined', op: 'decide_quotation', args: { id, status: 'rejected' }, fields: [{ name: 'note', label: 'Reason, if they said', type: 'textarea' }], done: again });
+      if (act === 'accept') openForm({ title: 'Client accepted', note: `This makes a project worth ${money(q.net_price)} with its payment and work stages. Record the first payment separately, when it arrives.`, op: 'confirm_project', args: { quotation_id: id }, button: 'Confirm project', fields: [{ name: 'project_name', label: 'Project name', value: q.title ?? '', required: true }, { name: 'date', label: 'Accepted on', type: 'date', value: r.today, max: r.today, required: true }, { name: 'start_date', label: 'Work starts', type: 'date' }, { name: 'target_date', label: 'Target finish', type: 'date' }], done: (x) => location.assign(`/admin/sites?p=${x.project.id}`) });
+      if (act === 'edit') build({ ...q });
+      if (act === 'option') build({ ...q, id: null, option_label: `Option ${String(r.options.length + 1).padStart(2, '0')}`, option_note: '', option_group: q.option_group });
+    };
+  }
+  const grouped = (items: Row[]) => { const g = new Map<string, string[]>(); for (const i of items) { const m = /^([^:]{1,60}): (.+)$/.exec(i.description), k = m?.[1] ?? 'For the whole project'; g.set(k, [...(g.get(k) ?? []), plain(m?.[2] ?? i.description)]); } return [...g].map(([k, l]) => `<h3>${esc(k)}</h3><p>${esc(l.join(', '))}.</p>`).join(''); };
+  /** Only fields a client may read go to the document maker. */
+  const safe = (q: Row) => ({ ...Object.fromEntries(['id', 'revision', 'title', 'option_label', 'option_note', 'sent_on', 'valid_until', 'materials_note', 'exclusions', 'price_total', 'discount_lkr', 'discount_percent', 'net_price', 'payment_schedule', 'work_type'].map((k) => [k, q[k]])), items: q.items.map((i: Row) => ({ description: i.description, quantity: i.quantity, unit: i.unit })) });
+
+  // ── Making or changing one ──────────────────────────────────────────────
+  async function build(q: Row) {
+    const [opts, rates, saved] = await Promise.all([business('options'), business('rates'), me.modules.includes('sites') ? business('records', { record_type: 'bathrooms', limit: 100 }).then((x) => x.records as Row[], () => []) : Promise.resolve([] as Row[])]);
+    const old = q.inputs ?? {}, shared = Object.fromEntries(Object.entries(old).filter(([k]) => !['bathrooms', 'extra_items', 'discount_percent', 'campaign', 'selling_price', 'transport', 'target_margin_percent', 'tile_rate'].includes(k)));
+    const start: Row = { work_kind: 'renovation', plumbing: 'standard', bathware: 'standard', ceiling: 'painted', shower_glass: true, linear_drain: true, vanity_countertop: true, niches: 1, bathtub: false, lighting: true, electrical: true, unit: 'ft', customer_supplies: [] };
+    let rooms: Row[] = (old.bathrooms ?? (q.id || q.inputs ? [] : [{}])).map((b: Row) => ({ ...start, ...shared, ...b })), extras: Row[] = (old.extra_items ?? []).map((x: Row) => ({ ...x }));
+    const sel = (name: string, list: [string, string][], value: unknown) => `<select name="${name}">${list.map(([v, l]) => `<option value="${esc(v)}"${v === String(value ?? '') ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+    const inp = (name: string, value: unknown, more = '') => `<input name="${name}" value="${esc(value)}" ${more} />`;
+    const n = 'type="number" inputmode="decimal" step="any" min="0"';
+    const mine = () => saved.filter((b) => b.length_mm && b.width_mm && (q.project_id ? b.project_id === q.project_id : !q.customer_id || b.customer_id === q.customer_id || !b.customer_id));
+    root.onclick = null; heading(q.id ? `Change ${q.id}` : 'New quotation');
+    root.innerHTML = `<form id="qf" class="qf" novalidate>
+      <section class="bz"><h2>Client</h2><div class="qg"><label>Customer${sel('customer_id', [['', 'Choose…'], ...opts.customers.map((c: Row) => [c.id, c.name])] as [string, string][], q.customer_id)}</label><label>Title${inp('title', q.title ?? 'Bathroom renovation', 'maxlength="200"')}</label><label>Valid until${inp('valid_until', q.valid_until ?? '', 'type="date"')}</label></div></section>
+      <section class="bz"><div class="bz-head"><h2>Bathrooms</h2><button type="button" class="quiet" data-q="room">Add bathroom</button></div><div id="qf-rooms"></div></section>
+      <section class="bz"><div class="bz-head"><h2>Other work</h2><button type="button" class="quiet" data-q="extra">Add item</button></div><p>Glass, cupboards, mirrors or anything not in the cost list. Enter what it costs us.</p><div id="qf-extras"></div></section>
+      <section class="bz"><h2>Price</h2><div class="qg"><label>Discount campaign${sel('campaign', [['', 'None'], ...(rates.campaigns ?? []).filter((c: Row) => c.from <= opts.today && c.to >= opts.today).map((c: Row) => [c.name, `${c.name}, ${c.percent}%`])] as [string, string][], old.campaign)}</label><label>Or a discount (%)${inp('discount_percent', old.discount_percent ?? '', n)}</label><label>Your own price before discount (LKR), or leave empty for the lowest allowed${inp('selling_price', old.selling_price ?? '', n)}</label></div><label class="qc"><input type="checkbox" name="transport"${old.transport ?? true ? ' checked' : ''} /> Include transport</label></section>
+      <section class="bz"><h2>For the client to read</h2><div class="qg"><label>Option name${inp('option_label', q.option_label ?? 'Option 01', 'maxlength="40"')}</label></div><label>What makes this option different, in plain words<textarea name="option_note" rows="3">${esc(q.option_note)}</textarea></label><label>Tile and bathware ranges chosen<textarea name="materials_note" rows="2">${esc(q.materials_note)}</textarea></label><label>Not included, one per line<textarea name="exclusions" rows="3">${esc((q.exclusions ?? []).join('\n'))}</textarea></label></section>
+      <section class="bz" aria-live="polite"><h2>Result</h2><div id="qf-result"><p>Fill in the sizes, then work out the price.</p></div><p class="bz-late" id="qf-error" role="alert"></p><div class="bz-row"><button type="button" data-q="calc">Work out price</button><button type="submit" class="quiet">Save draft</button></div></section></form>`;
+    const form = document.getElementById('qf') as HTMLFormElement;
+    const FIT: [string, string][] = [['standard', 'Fittings on the wall'], ['concealed', 'Fittings hidden in the wall']];
+    const draw = () => {
+      document.getElementById('qf-rooms')!.innerHTML = rooms.map((b, i) => `<fieldset class="qr" data-room="${i}"><legend>${esc(b.label || `Bathroom ${i + 1}`)}</legend><div class="qg">
+        ${mine().length ? `<label>Measured bathroom${sel('bathroom_id', [['', 'Type sizes here'], ...mine().map((x) => [x.id, `${x.label}${x.floor ? `, ${x.floor}` : ''} (${x.id})`])] as [string, string][], b.bathroom_id)}</label>` : ''}<label>Name${inp('label', b.label ?? `Bathroom ${i + 1}`, 'maxlength="80"')}</label>
+        ${b.bathroom_id ? '' : `<label>Length${inp('length', b.length, n)}</label><label>Width${inp('width', b.width, n)}</label><label>Sizes in${sel('unit', [['ft', 'Feet'], ['in', 'Inches'], ['mm', 'Millimetres'], ['m', 'Metres']], b.unit)}</label><label>Tiling height, if special${inp('tiling_height', b.tiling_height ?? '', n)}</label>`}
+        <label>Work${sel('work_kind', [['renovation', 'Renovation'], ['new', 'New bathroom']], b.work_kind)}</label><label>Plumbing${sel('plumbing', FIT, b.plumbing)}</label><label>Bathware${sel('bathware', [...FIT, ['none', 'None']], b.bathware)}</label><label>Ceiling${sel('ceiling', [['painted', 'Painted'], ['pvc', 'PVC'], ['none', 'None']], b.ceiling)}</label><label>Wall niches${inp('niches', b.niches ?? 0, n)}</label></div>
+        <div class="qk">${[['shower_glass', 'Shower glass'], ['linear_drain', 'Linear drain'], ['vanity_countertop', 'Vanity countertop'], ['bathtub', 'Bathtub'], ['lighting', 'Lighting'], ['electrical', 'Electrical']].map(([k, l]) => `<label class="qc"><input type="checkbox" name="${k}"${b[k] ? ' checked' : ''} /> ${l}</label>`).join('')}<label class="qc"><input type="checkbox" name="own_tiles"${(b.customer_supplies ?? []).includes('tiles') ? ' checked' : ''} /> Client buys tiles</label><label class="qc"><input type="checkbox" name="own_bathware"${(b.customer_supplies ?? []).includes('bathware') ? ' checked' : ''} /> Client buys bathware</label></div><button type="button" class="quiet" data-q="drop-room">Remove</button></fieldset>`).join('') || '<p>No bathroom. Only the other work below is priced.</p>';
+      document.getElementById('qf-extras')!.innerHTML = extras.map((x, i) => `<div class="qg qx" data-extra="${i}"><label>Item${inp('description', x.description, 'maxlength="300"')}</label><label>Quantity${inp('quantity', x.quantity ?? 1, n)}</label><label>Our cost each (LKR)${inp('unit_cost', x.unit_cost, n)}</label><button type="button" class="quiet" data-q="drop-extra">Remove</button></div>`).join('');
+    };
+    const val = (el: Element, name: string) => { const x = el.querySelector<HTMLInputElement>(`[name="${name}"]`); return x ? x.type === 'checkbox' ? x.checked : x.type === 'number' ? (x.value === '' ? undefined : Number(x.value)) : x.value.trim() || undefined : undefined; };
+    const read = () => {
+      rooms = [...form.querySelectorAll('[data-room]')].map((el) => { const b: Row = Object.fromEntries(['bathroom_id', 'label', 'length', 'width', 'unit', 'tiling_height', 'work_kind', 'plumbing', 'bathware', 'ceiling', 'niches', 'shower_glass', 'linear_drain', 'vanity_countertop', 'bathtub', 'lighting', 'electrical'].map((k) => [k, val(el, k)]).filter(([, v]) => v !== undefined)); b.customer_supplies = [val(el, 'own_tiles') && 'tiles', val(el, 'own_bathware') && 'bathware'].filter(Boolean); return b; });
+      extras = [...form.querySelectorAll('[data-extra]')].map((el) => ({ description: val(el, 'description'), quantity: val(el, 'quantity'), unit_cost: val(el, 'unit_cost') }));
+    };
+    const calculation = () => { read(); const c: Row = { bathrooms: rooms, extra_items: extras.filter((x) => x.description), transport: val(form, 'transport'), campaign: val(form, 'campaign'), discount_percent: val(form, 'discount_percent'), selling_price: val(form, 'selling_price') };
+      if (rooms.some((b) => !b.bathroom_id && !(b.length && b.width))) throw new Error('Enter the length and width of every bathroom.'); if (!rooms.length && !c.extra_items.length) throw new Error('Add a bathroom or an item first.'); if (c.campaign) delete c.discount_percent;
+      return Object.fromEntries(Object.entries(c).filter(([, v]) => v !== undefined)); };
+    const err = (t: string) => { document.getElementById('qf-error')!.textContent = t; };
+    draw();
+    form.addEventListener('change', (e) => { const t = e.target as HTMLSelectElement; if (t.name === 'bathroom_id') { read(); const i = Number(t.closest<HTMLElement>('[data-room]')!.dataset.room), b = saved.find((x) => x.id === t.value); if (b) { rooms[i].label = b.label; rooms[i].work_kind = b.work_kind ?? rooms[i].work_kind; } draw(); } if (t.name === 'customer_id') { q.customer_id = t.value; read(); draw(); } });
+    form.addEventListener('click', async (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-q]'); if (!b) return; const act = b.dataset.q; err('');
+      if (act === 'room') { read(); const { bathroom_id, label, length, width, tiling_height, ...same } = rooms.at(-1) ?? start; void [bathroom_id, label, length, width, tiling_height]; rooms.push(same); draw(); }
+      if (act === 'extra') { read(); extras.push({ quantity: 1 }); draw(); }
+      if (act === 'drop-room') { read(); rooms.splice(Number(b.closest<HTMLElement>('[data-room]')!.dataset.room), 1); draw(); }
+      if (act === 'drop-extra') { read(); extras.splice(Number(b.closest<HTMLElement>('[data-extra]')!.dataset.extra), 1); draw(); }
+      if (act === 'calc') { b.disabled = true; try {
+        const r = await business('calculate_quotation', calculation());
+        document.getElementById('qf-result')!.innerHTML = `<div class="bz-stats"><div><span>Client pays</span><strong>${money(r.net_price)}</strong></div>${Number(r.discount_lkr) > 0 ? `<div><span>Price before discount</span><strong>${money(r.price_before_discount)}</strong></div>` : ''}</div>${r.warnings.map((w: string) => `<p class="bz-late">${esc(w)}</p>`).join('')}${r.margin_ok ? '' : `<p class="bz-late">${r.profit_lkr < 0 ? 'This price loses money.' : 'This is below your lowest margin.'} You can save it, but sending it needs your reason.</p>`}<h3>Only for you</h3>${inside({ cost: r.direct_cost, commission: r.commission_lkr, profit: r.profit_lkr, margin: r.net_margin, least: r.minimum_net_price })}${r.areas.map((a: Row) => `<p>${esc(a.label)}: ${Math.round(a.total_tiling_sqft)} sq.ft to tile, ${Math.round(a.waterproofing_sqft)} sq.ft waterproofing${a.waterproofing_is_estimate ? ' (estimate)' : ''}.</p>`).join('')}`;
+      } catch (x) { err((x as Error).message); } finally { b.disabled = false; } }
+    });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault(); err(''); const save = form.querySelector<HTMLButtonElement>('[type=submit]')!; if (save.disabled) return; save.disabled = true;
+      try {
+        if (!val(form, 'customer_id')) throw new Error('Choose the customer.');
+        const c = calculation(), r = await business('create_quotation', { ...(q.id ? { id: q.id } : { option_group: q.option_group ?? `G-${request.slice(0, 8)}` }), ...(q.project_id ? { project_id: q.project_id } : {}), customer_id: val(form, 'customer_id'), title: val(form, 'title'), work_type: rooms.length ? 'bathroom' : 'standalone', calculation: c, valid_until: val(form, 'valid_until'), option_label: val(form, 'option_label'), option_note: val(form, 'option_note'), materials_note: val(form, 'materials_note'), exclusions: String(val(form, 'exclusions') ?? '').split('\n').map((x) => x.trim()).filter(Boolean), request_id: request });
+        const id = r.quotation.id; history.replaceState(null, '', `?id=${id}`); await view(id); scrollTo(0, 0); notice(`Saved as ${id}.`);
+      } catch (x) { err((x as Error).message); } finally { save.disabled = false; }
+    });
+    const request = crypto.randomUUID(); say('');
+  }
+  try {
+    if (url.get('warranty')) await paper('warranty', url.get('warranty')!);
+    else if (url.get('receipt')) await paper('receipt', url.get('receipt')!);
+    else if (!me.modules.includes('quotes')) say('Your account cannot open quotations.');
+    else if (url.get('id')) await view(url.get('id')!);
+    else await build({ customer_id: url.get('customer'), project_id: url.get('project') });
+  } catch (e) { say((e as Error).message); }
+</script>
+<style is:global>
+  .qf label{display:block;font-size:15px;font-weight:500;margin-top:10px}.qf input:not([type=checkbox]),.qf select,.qf textarea{display:block;width:100%;min-height:46px;margin-top:5px;padding:10px 12px;border:1px solid #2b322a33;border-radius:8px;background:#fff;color:#2b322a;font:400 16px Jost,system-ui,sans-serif}
+  .qg{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:4px 14px;align-items:end}.qr{border:1px solid #2b322a22;border-radius:10px;padding:8px 14px 14px;margin:12px 0 0;min-width:0}.qr legend{font-weight:600;font-size:16px;padding:0 6px}.qk{display:flex;flex-wrap:wrap;gap:0 18px;margin:8px 0}.qf .qc{display:flex;align-items:center;gap:9px;min-height:44px;font-weight:400;margin:0}.qc input{width:22px;height:22px;flex:none}.qx{border-top:1px solid #2b322a14;padding:4px 0 10px}
+</style>

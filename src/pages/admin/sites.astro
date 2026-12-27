@@ -2,7 +2,7 @@
 import AdminShell from '../../components/admin/AdminShell.astro';
 import '../../styles/business-app.css';
 ---
-<AdminShell title="Sites" active="sites">
+<AdminShell title="Projects" active="sites">
   <p id="si-message" role="status">Loading…</p>
   <div id="si" hidden>
     <section class="bz">
@@ -10,32 +10,68 @@ import '../../styles/business-app.css';
       <div id="si-top"></div>
       <div class="bz-row"><button type="button" id="si-update">Add today’s update</button><button type="button" id="si-photos" class="quiet">Add photos</button><button type="button" id="si-task" class="quiet">New task</button><button type="button" id="si-buy" class="quiet">Material needed</button></div>
     </section>
-    <section class="bz"><h2>Tasks</h2><ul id="si-tasks" class="bz-list"></ul></section>
-    <section class="bz"><h2>Quality tests</h2><ul id="si-tests" class="bz-list"></ul></section>
-    <section class="bz"><h2>Materials</h2><ul id="si-mats" class="bz-list"></ul></section>
-    <section class="bz"><h2>Site diary</h2><ul id="si-diary" class="bz-list"></ul></section>
-    <p><a style="color:#46553f" href="/admin/operations/tasks">Stage-by-stage checklist for website projects →</a></p>
+    <nav class="bz-tabs" id="si-tabs" aria-label="Project sections"><button type="button" data-tab="work">Work</button><button type="button" data-tab="rooms">Bathrooms</button><button type="button" data-tab="mats">Materials</button><button type="button" data-tab="money" data-money>Money</button><button type="button" data-tab="diary">Diary</button></nav>
+    <div data-pane="work">
+      <section class="bz"><div class="bz-head"><h2>Work stages</h2><button type="button" id="si-stages" class="quiet">Update a stage</button></div><div id="si-progress"></div></section>
+      <section class="bz"><h2>Tasks</h2><ul id="si-tasks" class="bz-list"></ul></section>
+      <section class="bz"><h2>Quality tests</h2><ul id="si-tests" class="bz-list"></ul></section>
+    </div>
+    <div data-pane="rooms" hidden><section class="bz"><div class="bz-head"><h2>Bathrooms</h2><button type="button" id="si-room">Add bathroom</button></div><ul id="si-rooms" class="bz-list"></ul></section></div>
+    <div data-pane="mats" hidden><section class="bz"><h2>Materials</h2><ul id="si-mats" class="bz-list"></ul></section></div>
+    <div data-pane="money" hidden><section class="bz" id="payments"><div class="bz-head"><h2>Client payments</h2><button type="button" id="si-pay">Payment received</button></div><div id="si-money"></div></section><section class="bz"><div class="bz-head"><h2>Changes to the contract</h2><button type="button" id="si-var" class="quiet">Add change</button></div><ul id="si-vars" class="bz-list"></ul></section><section class="bz"><h2>Handover and warranty</h2><div id="si-hand"></div></section></div>
+    <div data-pane="diary" hidden><section class="bz"><div class="bz-head"><h2>Site diary</h2><a id="si-library" href="#">All photos →</a></div><ul id="si-diary" class="bz-list"></ul></section></div>
   </div>
 </AdminShell>
 <script>
-  import { business, day, esc, isOwner, money, openForm, taskForm, taskList, updateForm, watchDone, words, type Row } from '../../lib/business-app';
+  import { business, day, esc, money, moneyForm, myAccess, openForm, taskForm, taskList, updateForm, watchDone, words, type Row } from '../../lib/business-app';
+  import { newBathroom, type Ctx } from '../../lib/admin-modules';
+  const me = await myAccess(), owner = me.owner;
   const $ = (id: string) => document.getElementById(id)!;
   const pick = $('si-project') as HTMLSelectElement;
   let projects: Row[] = [], s: Row = {};
   const empty = (text: string) => `<li><span>${text}</span></li>`;
   async function load() {
     try { s = await business('site', { project_id: pick.value }); } catch (e) { $('si-message').textContent = (e as Error).message; return; }
-    const p = s.project, received = Number(s.money.received_since_start) + Number(s.money.received_before_start);
-    $('si-top').innerHTML = `<p>${esc([words(p.status), words(p.stage), p.location, p.target_date && `Target ${day(p.target_date)}`, `${s.photos} photo${s.photos === 1 ? '' : 's'}`].filter(Boolean).join(' · '))}${s.website?.published ? ` · <a href="${esc(s.website.url)}">Website page</a>` : ''}</p>${p.contract_value ? `<div class="bz-stats"><div><span>Contract</span><strong>${money(p.contract_value)}</strong></div><div><span>Received</span><strong>${money(received)}</strong></div><div><span>Still to receive</span><strong>${money(p.contract_value - received)}</strong></div><div><span>Spent since 20 Dec</span><strong>${money(s.money.spent_since_start)}</strong></div></div>` : ''}`;
+    const p = s.project, k = s.contract;
+    $('si-top').innerHTML = `<p>${esc([words(p.status), words(p.stage), p.location, p.target_date && `Target ${day(p.target_date)}`, `${s.photos} photo${s.photos === 1 ? '' : 's'}`].filter(Boolean).join(' · '))}${s.website?.published ? ` · <a href="${esc(s.website.url)}">Website page</a>` : ''}</p>${k?.revised_contract ? `<div class="bz-stats"><div><span>Contract</span><strong>${money(k.revised_contract)}</strong></div><div><span>Received</span><strong>${money(k.received)}</strong></div><div><span>Still to receive</span><strong>${money(k.still_to_receive)}</strong></div><div><span>Cost since 20 Dec</span><strong>${money(k.recorded_cost)}</strong></div></div>` : ''}`;
     $('si-tasks').innerHTML = taskList(s.tasks.filter((t: Row) => ['open', 'in_progress'].includes(t.status)));
     const room = (id: string) => s.bathrooms.find((b: Row) => b.id === id)?.label;
     $('si-tests').innerHTML = s.tests.map((t: Row) => `<li><div><strong>${esc(words(t.test_type))}</strong><span>${esc([words(t.status), room(t.bathroom_id), t.completed_on ? `Finished ${day(t.completed_on)}` : t.started_on && `Started ${day(t.started_on)}`, t.result_summary].filter(Boolean).join(' · '))}</span></div>${['pending', 'in_progress'].includes(t.status) ? `<button type="button" class="quiet" data-test="${esc(t.id)}">Record result</button>` : ''}</li>`).join('') || empty('No tests recorded.');
     const steps: Record<string, [string, string]> = { required: ['ordered', 'Ordered'], ordered: ['delivered', 'Delivered'] };
     $('si-mats').innerHTML = s.purchases.filter((m: Row) => m.status !== 'cancelled').map((m: Row) => `<li><div><strong>${esc(m.item)}</strong><span>${esc([words(m.status), m.quantity && `${m.quantity} ${m.unit ?? ''}`.trim(), m.supplier, m.amount && money(m.amount), m.status === 'required' && m.needed_by && `Needed ${day(m.needed_by)}`].filter(Boolean).join(' · '))}</span></div>${steps[m.status] ? `<button type="button" class="quiet" data-buy="${esc(m.id)}" data-next="${steps[m.status][0]}">${steps[m.status][1]}</button>` : ''}</li>`).join('') || empty('No materials recorded.');
     $('si-diary').innerHTML = [...s.updates].sort((a: Row, b: Row) => String(b.visit_date).localeCompare(String(a.visit_date))).map((u: Row) => `<li><div><strong>${esc([day(u.visit_date), words(u.stage), room(u.bathroom_id)].filter(Boolean).join(' · '))}</strong><span>${esc(u.private_note || u.public_summary)}${u.next_step ? `<br>Next: ${esc(u.next_step)}` : ''}<br>${u.publication_status === 'published' ? 'On the website' : 'Private'}</span></div></li>`).join('') || empty('No site updates yet.');
+    draw();
     $('si').hidden = false; $('si-message').textContent = '';
   }
+  const TONE: Record<string, string> = { completed: 'good', passed: 'good', failed: 'bad', in_progress: 'wait', awaiting_inspection: 'wait' };
+  function draw() {
+    const p = s.project, k = s.contract, g = s.progress, rooms = s.bathrooms.filter((b: Row) => b.status !== 'archived'), live = s.stages.filter((x: Row) => x.status !== 'not_needed');
+    $('si-stages').hidden = !live.length;
+    const keys = [...new Map(live.sort((a: Row, b: Row) => a.sort_order - b.sort_order).map((x: Row) => [x.stage_key, x.name]))] as [string, string][];
+    $('si-progress').innerHTML = live.length ? `<p>${g.done} of ${g.total} done${g.late ? `, <b class="bz-late">${g.late} late</b>` : ''}</p><div class="bz-bar"><i style="width:${Number(g.percent)}%"></i></div><ul class="bz-list">${keys.map(([key, name]) => { const list = live.filter((x: Row) => x.stage_key === key); return `<li><div><strong>${esc(name)}</strong><span>${list.map((x: Row) => { const b = rooms.find((y: Row) => y.id === x.bathroom_id); return `<span class="bz-badge ${TONE[x.status] ?? ''}">${esc([rooms.length > 1 && b?.label, words(x.status), x.status === 'planned' && x.planned_end && `by ${day(x.planned_end)}`].filter(Boolean).join(': '))}</span> `; }).join('')}</span></div><button type="button" class="quiet" data-stage="${esc(key)}" aria-label="Update ${esc(name)}">Update</button></li>`; }).join('')}</ul>` : '<p>No work stages yet. The standard list covers site preparation to handover, separately for each bathroom.</p><div class="bz-row"><button type="button" data-setup>Add the standard stages</button></div>';
+    const m = (v: unknown) => `${Math.round(Number(v) / 3.048) / 100} ft`;
+    $('si-rooms').innerHTML = rooms.map((b: Row) => { const a = s.areas?.[b.id]; return `<li><div><strong>${esc([b.label, b.room_type].filter(Boolean).join(', '))}</strong><span>${esc([b.id, b.floor, b.work_kind && words(b.work_kind), b.length_mm && b.width_mm ? `${m(b.length_mm)} × ${m(b.width_mm)}${b.height_mm ? ` × ${m(b.height_mm)} high` : ''}` : 'No sizes yet', a?.total_tiling_sqft && `${Math.round(a.total_tiling_sqft)} sq.ft tiling`, a?.waterproofing_sqft && `${Math.round(a.waterproofing_sqft)} sq.ft waterproofing${a.waterproofing_is_estimate ? ' (estimate)' : ''}`].filter(Boolean).join(' · '))}</span></div><button type="button" class="quiet" data-room="${esc(b.id)}">Sizes</button></li>`; }).join('') || empty('No bathrooms added yet.');
+    document.querySelectorAll<HTMLElement>('[data-money]').forEach((x) => { x.hidden = !k; });
+    ($('si-library') as HTMLAnchorElement).href = `/admin/desk/diary?tab=media&q=${encodeURIComponent(p.id)}`;
+    if (!k) return;
+    $('si-money').innerHTML = `${k.milestones.length ? `<ul class="bz-list">${k.milestones.map((x: Row) => `<li><div><strong>${esc(x.label)}</strong><span>${esc([x.percent && `${Number(x.percent)}%`, words(x.status), x.status === 'part_paid' && `${money(x.paid)} received`, x.due_date && `Due ${day(x.due_date)}`].filter(Boolean).join(' · '))}</span></div><b>${money(x.amount)}</b></li>`).join('')}</ul>` : k.contract_value ? `<p>No payment stages yet.</p>${owner ? '<div class="bz-row"><button type="button" data-plan>Use 50/20/10/10/10</button></div>' : ''}` : '<p>No contract value is recorded for this project.</p>'}${k.milestones.length && owner ? '<div class="bz-row"><button type="button" class="quiet" data-dates>Change stages or dates</button></div>' : ''}<p><a href="/admin/finance?s=project&project=${esc(p.id)}">Costs and entries of this project →</a></p>`;
+    $('si-vars').innerHTML = (s.variations ?? []).map((v: Row) => `<li><div><strong>${esc(v.description)}</strong><span>${esc(words(v.status))}</span></div><div class="bz-end"><b>${money(v.amount)}</b>${v.status === 'proposed' ? `<button type="button" class="quiet" data-approve="${esc(v.id)}">Client agreed</button>` : ''}</div></li>`).join('') || empty('No changes.');
+    const active = (s.warranties ?? []).filter((w: Row) => ['active', 'claimed'].includes(w.status));
+    $('si-hand').innerHTML = active.length ? `<ul class="bz-list">${active.map((w: Row) => `<li><div><strong>${esc(words(w.cover))}</strong><span>${esc([w.starts_on && `${day(w.starts_on)} to`, w.ends_on].filter(Boolean).join(' '))}</span></div></li>`).join('')}</ul><p><a href="/admin/quote?warranty=${esc(p.id)}">Handover and warranty certificate →</a></p>` : owner && p.status === 'active' ? '<p>Handing over closes the project and starts its warranties.</p><div class="bz-row"><button type="button" class="quiet" data-handover>Hand over</button></div>' : '<p>No active warranty.</p>';
+  }
+  const show = (t: string) => { document.querySelectorAll<HTMLElement>('#si [data-pane]').forEach((x) => { x.hidden = x.dataset.pane !== t; }); document.querySelectorAll<HTMLElement>('#si-tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === t))); };
+  show(location.hash === '#payments' ? 'money' : 'work');
+  $('si-tabs').addEventListener('click', (e) => { const t = (e.target as HTMLElement).dataset.tab; if (t) show(t); });
+  const stageForm = (key = '') => { const list = [...new Map(s.stages.filter((x: Row) => x.status !== 'not_needed').map((x: Row) => [x.stage_key, x.name]))] as [string, string][], first = s.stages.find((x: Row) => x.stage_key === key);
+    openForm({ title: 'Update a work stage', note: 'Passed and failed are for finished tests only. Say what was seen and who checked.', op: 'update_stage', args: { project_id: pick.value }, fields: [{ name: 'stage', label: 'Stage', type: 'select', options: list, value: key }, ...(s.bathrooms.length > 1 ? [{ name: 'bathroom', label: 'Bathroom', type: 'select' as const, options: [['', 'All bathrooms'], ...s.bathrooms.map((b: Row) => [b.id, b.label])] as [string, string][] }] : []), { name: 'status', label: 'Status', type: 'select', value: first?.status, options: ['planned', 'in_progress', 'awaiting_inspection', 'completed', 'passed', 'failed', 'not_needed'].map((x) => [x, words(x)] as [string, string]) }, { name: 'planned_end', label: 'Planned to finish', type: 'date' }, { name: 'result', label: 'What was seen (for tests)', type: 'textarea' }, { name: 'checked_by', label: 'Checked by (for tests)' }], map: ({ bathroom, ...v }) => ({ ...v, ...(bathroom ? { bathrooms: [bathroom] } : {}) }), done: load }); };
+  const ctx = (): Ctx => ({ today: s.today, projects, customers: [], people: [], modules: me.modules, reload: load });
+  const scheduleForm = () => openForm({ title: 'Payment stages', note: 'Percentages must add up to 100. This replaces the present stages.', op: 'save_milestones', args: { project_id: pick.value, founder_approved: true }, fields: s.contract.milestones.flatMap((x: Row, i: number) => [{ name: `l${i}`, label: `Stage ${i + 1}`, value: x.label, required: true }, { name: `a${i}`, label: 'Amount (LKR)', type: 'number', value: String(x.amount), required: true }, { name: `d${i}`, label: 'Due', type: 'date', value: x.due_date ?? '' }]), map: (v) => ({ schedule: s.contract.milestones.map((_: Row, i: number) => ({ label: v[`l${i}`], amount: Number(v[`a${i}`]), ...(v[`d${i}`] ? { due_date: v[`d${i}`] } : {}) })) }), done: load });
+  $('si-stages').addEventListener('click', () => stageForm());
+  $('si-room').addEventListener('click', () => newBathroom(ctx(), { project_id: pick.value }));
+  $('si-pay').addEventListener('click', () => moneyForm('in', { today: s.today, projects: projects.filter((p) => p.id === pick.value).concat(projects.filter((p) => p.id !== pick.value)) }, load));
+  $('si-var').addEventListener('click', () => openForm({ title: 'Change to the contract', note: 'Only a change the client agreed to alters the contract value.', op: 'save_variation', args: { project_id: pick.value }, fields: [{ name: 'description', label: 'What changes', type: 'textarea', required: true }, { name: 'less', label: 'This makes the price', type: 'select', options: [['', 'Higher'], ['yes', 'Lower']] }, { name: 'amount', label: 'By how much (LKR)', type: 'number', required: true }, { name: 'cost', label: 'Our cost (LKR)', type: 'number' }, { name: 'status', label: 'Status', type: 'select', options: [['proposed', 'Proposed'], ['approved', 'Client agreed']] }], map: ({ less, ...v }) => ({ ...v, amount: less ? -Number(v.amount) : Number(v.amount) }), done: load }));
   pick.addEventListener('change', () => { history.replaceState(null, '', `?p=${encodeURIComponent(pick.value)}`); load(); });
+  $('si-buy').hidden = !me.modules.includes('procurement'); $('si-task').hidden = !me.modules.includes('tasks');
   $('si-update').addEventListener('click', () => updateForm(s.project, s.today, s.bathrooms, load));
   $('si-task').addEventListener('click', () => taskForm(projects, pick.value, load));
   $('si-buy').addEventListener('click', () => openForm({ title: 'Material needed', op: 'save_purchase', args: { project_id: pick.value, status: 'required' }, fields: [{ name: 'item', label: 'Item', required: true }, { name: 'quantity', label: 'Quantity', type: 'number' }, { name: 'unit', label: 'Unit (for example boxes)' }, { name: 'supplier', label: 'Supplier' }, { name: 'needed_by', label: 'Needed by', type: 'date' }], done: load }));
@@ -46,11 +82,17 @@ import '../../styles/business-app.css';
   });
   $('si').addEventListener('click', async (event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button'), data = button?.dataset ?? {};
+    if (data.stage) stageForm(data.stage);
+    if (data.room) newBathroom(ctx(), { project_id: pick.value }, s.bathrooms.find((b: Row) => b.id === data.room));
+    if ('setup' in data || 'plan' in data) { button!.disabled = true; try { await business('setup' in data ? 'set_up_stages' : 'save_milestones', { project_id: pick.value }); await load(); } catch (e) { button!.disabled = false; $('si-message').textContent = (e as Error).message; } }
+    if ('dates' in data) scheduleForm();
+    if (data.approve) openForm({ title: 'Client agreed', op: 'save_variation', args: { id: data.approve, status: 'approved' }, fields: [{ name: 'approved_on', label: 'Agreed on', type: 'date', value: s.today, max: s.today, required: true }], done: load });
+    if ('handover' in data) openForm({ title: 'Hand over this project', note: 'Our warranties start on this date. Open tests must be finished first.', op: 'hand_over_project', args: { project_id: pick.value }, button: 'Hand over', fields: [{ name: 'handover_date', label: 'Handed over on', type: 'date', value: s.today, max: s.today, required: true }, { name: 'exclusions', label: 'Not covered by the warranty', type: 'textarea' }], done: load });
     if (data.test) { const t = s.tests.find((x: Row) => x.id === data.test); openForm({ title: `${words(t.test_type)}: result`, note: 'Choose Passed only when the test is finished and checked.', op: 'save_inspection', args: { id: t.id }, fields: [{ name: 'status', label: 'Result', type: 'select', options: [['', 'Choose…'], ['passed', 'Passed'], ['failed', 'Failed']], required: true }, { name: 'completed_on', label: 'Finished on', type: 'date', max: s.today, required: true }, { name: 'result_summary', label: 'What was seen', type: 'textarea', required: true }, { name: 'responsible_person', label: 'Checked by', value: t.responsible_person ?? '', required: true }], done: load }); }
     if (data.buy) { button!.disabled = true; try { await business('save_purchase', { id: data.buy, status: data.next, [`${data.next}_on`]: s.today }); await load(); } catch (e) { button!.disabled = false; $('si-message').textContent = (e as Error).message; } }
   });
   watchDone($('si-tasks'), load);
-  if (await isOwner()) {
+  if (me.modules.includes('sites')) {
     try {
       projects = (await business('sites')).projects;
       const group = (label: string, list: Row[]) => list.length ? `<optgroup label="${label}">${list.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</optgroup>` : '';
@@ -59,5 +101,5 @@ import '../../styles/business-app.css';
       if (projects.some((p) => p.id === wanted)) pick.value = wanted!;
       if (projects.length) await load(); else $('si-message').textContent = 'No projects yet.';
     } catch (e) { $('si-message').textContent = (e as Error).message; }
-  } else $('si-message').textContent = 'Site records are open to the owner account only.';
+  } else $('si-message').textContent = 'Your account cannot open projects.';
 </script>
