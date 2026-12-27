@@ -1,0 +1,36 @@
+---
+/* Owner only: money, sites and tasks on the admin home. Stays hidden for others. */
+import '../../styles/business-app.css';
+---
+<div id="bz-home" hidden>
+  <section class="bz"><div class="bz-head"><h2>Money</h2><a href="/admin/finance">Finance →</a></div><div id="bz-money"><p>Loading…</p></div><div class="bz-row"><button type="button" id="bz-in">Money in</button><button type="button" id="bz-out" class="quiet">Money out</button></div></section>
+  <section class="bz"><div class="bz-head"><h2>Sites</h2><a href="/admin/sites">All sites →</a></div><ul id="bz-sites" class="bz-list"></ul></section>
+  <section class="bz"><div class="bz-head"><h2>To do</h2><button type="button" id="bz-task" class="quiet">New task</button></div><ul id="bz-tasks" class="bz-list"></ul></section>
+</div>
+<script>
+  import { business, day, esc, isOwner, money, moneyForm, taskForm, taskList, updateForm, watchDone, words, type Row } from '../../lib/business-app';
+  const $ = (id: string) => document.getElementById(id)!;
+  let d: Row = {}, projects: Row[] = [];
+  async function load() {
+    try {
+      const [home, sites] = await Promise.all([business('home'), business('sites')]);
+      d = home; projects = sites.projects;
+    } catch (e) { $('bz-money').innerHTML = `<p>${esc((e as Error).message)}</p>`; return; }
+    const owe = d.money_owed ?? {}, plan = Object.values(d.allocations ?? {}).reduce((n: number, x: any) => n + Number(x.still_to_transfer), 0);
+    $('bz-money').innerHTML = `<div class="bz-stats"><div><span>In since ${esc(day(d.cash.from))}</span><strong>${money(d.cash.cash_in)}</strong></div><div><span>Out since ${esc(day(d.cash.from))}</span><strong>${money(d.cash.cash_out)}</strong></div><div><span>We owe</span><strong>${money(owe.payable?.outstanding)}</strong></div><div><span>Owed to us</span><strong>${money(owe.receivable?.outstanding)}</strong></div></div>${plan ? `<p><a href="/admin/finance#split">${money(plan)} from the 80/10/10 plan is not moved yet →</a></p>` : ''}`;
+    $('bz-sites').innerHTML = (d.active_projects ?? []).map((p: Row) => `<li><div><strong><a href="/admin/sites?p=${esc(p.id)}">${esc(p.name)}</a></strong><span>${esc([words(p.stage), p.last_update ? `Last update ${day(p.last_update)}` : 'No update yet', p.target_date && `Target ${day(p.target_date)}`, p.open_tests && `${p.open_tests} test${p.open_tests === 1 ? '' : 's'} open`].filter(Boolean).join(' · '))}</span></div><button type="button" data-update="${esc(p.id)}">Add update</button></li>`).join('') || '<li><span>No site is active now.</span></li>';
+    $('bz-tasks').innerHTML = taskList(d.next_actions ?? []);
+  }
+  const form = () => ({ today: d.today, projects });
+  $('bz-in').addEventListener('click', () => d.today && moneyForm('in', form(), load));
+  $('bz-out').addEventListener('click', () => d.today && moneyForm('out', form(), load));
+  $('bz-task').addEventListener('click', () => taskForm(projects, '', load));
+  $('bz-sites').addEventListener('click', async (event) => {
+    const id = (event.target as HTMLElement).closest<HTMLElement>('[data-update]')?.dataset.update;
+    if (!id) return;
+    const s = await business('site', { project_id: id }).catch(() => null);
+    if (s) updateForm(s.project, s.today, s.bathrooms, load);
+  });
+  watchDone($('bz-tasks'), load);
+  if (await isOwner()) { $('bz-home').hidden = false; load(); document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); }); }
+</script>

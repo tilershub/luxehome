@@ -1,0 +1,15 @@
+.bz{background:#fff;border:1px solid #2b322a16;border-radius:12px;padding:18px 20px;margin-bottom:16px}
+.bz h2,.bz-dialog h2{font:600 19px Jost,system-ui,sans-serif;margin:0 0 6px}.bz p{margin:8px 0;font-size:15px;color:#4d574b}.bz a{color:#46553f;font-weight:600}
+.bz-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.bz-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:10px;margin:10px 0}
+.bz-stats div{background:#f5f6f1;border-radius:9px;padding:12px 14px}.bz-stats span{display:block;font-size:14px;color:#5d675b}.bz-stats strong{display:block;font-size:18px;font-weight:600;white-space:nowrap}
+.bz-list{list-style:none;margin:6px 0 0;padding:0}.bz-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-top:1px solid #2b322a14}
+.bz-list li>div{min-width:0;overflow-wrap:anywhere}.bz-list strong{display:block;font-size:16px;font-weight:600}.bz-list span{font-size:14px;color:#5d675b}.bz-list b{white-space:nowrap;font-weight:600;font-size:16px}
+.bz-list li>.bz-end{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px 10px;flex:none}.bz-in{color:#2f6b3c}
+@media(max-width:520px){.bz-list li>.bz-end{flex-direction:column;align-items:flex-end}}
+.bz button,.bz-row button,.bz-dialog button{min-height:44px;padding:0 15px;border:0;border-radius:8px;background:#5c6b56;color:#fff;font:600 15px Jost,system-ui,sans-serif;cursor:pointer;flex:none}
+.bz button.quiet,.bz-row button.quiet,.bz-dialog button.quiet{background:#eef1ea;color:#2b322a}.bz button:disabled,.bz-dialog button:disabled{opacity:.6}
+.bz-row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.bz-row select,.bz-dialog input,.bz-dialog select,.bz-dialog textarea{width:100%;min-height:46px;padding:10px 12px;border:1px solid #2b322a33;border-radius:8px;background:#fff;color:#2b322a;font:16px Jost,system-ui,sans-serif}
+.bz-row select{width:auto;flex:1 1 200px;max-width:100%}
+.bz-dialog{border:0;border-radius:14px;padding:22px;width:min(480px,calc(100vw - 24px));max-height:calc(100dvh - 24px);color:#2b322a}.bz-dialog::backdrop{background:#1a211bb0}
+.bz-dialog p{font-size:15px;color:#4d574b;margin:4px 0 10px}.bz-dialog label{display:block;font-size:15px;font-weight:500;margin-top:12px}.bz-dialog label>*{margin-top:5px;font-weight:400}.bz-dialog .bz-error{min-height:1.5em;color:#8a2f1d;margin:12px 0 0}

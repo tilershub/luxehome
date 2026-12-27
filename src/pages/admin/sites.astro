@@ -1,0 +1,63 @@
+---
+import AdminShell from '../../components/admin/AdminShell.astro';
+import '../../styles/business-app.css';
+---
+<AdminShell title="Sites" active="sites">
+  <p id="si-message" role="status">Loading…</p>
+  <div id="si" hidden>
+    <section class="bz">
+      <div class="bz-row"><select id="si-project" aria-label="Project"></select></div>
+      <div id="si-top"></div>
+      <div class="bz-row"><button type="button" id="si-update">Add today’s update</button><button type="button" id="si-photos" class="quiet">Add photos</button><button type="button" id="si-task" class="quiet">New task</button><button type="button" id="si-buy" class="quiet">Material needed</button></div>
+    </section>
+    <section class="bz"><h2>Tasks</h2><ul id="si-tasks" class="bz-list"></ul></section>
+    <section class="bz"><h2>Quality tests</h2><ul id="si-tests" class="bz-list"></ul></section>
+    <section class="bz"><h2>Materials</h2><ul id="si-mats" class="bz-list"></ul></section>
+    <section class="bz"><h2>Site diary</h2><ul id="si-diary" class="bz-list"></ul></section>
+    <p><a style="color:#46553f" href="/admin/operations/tasks">Stage-by-stage checklist for website projects →</a></p>
+  </div>
+</AdminShell>
+<script>
+  import { business, day, esc, isOwner, money, openForm, taskForm, taskList, updateForm, watchDone, words, type Row } from '../../lib/business-app';
+  const $ = (id: string) => document.getElementById(id)!;
+  const pick = $('si-project') as HTMLSelectElement;
+  let projects: Row[] = [], s: Row = {};
+  const empty = (text: string) => `<li><span>${text}</span></li>`;
+  async function load() {
+    try { s = await business('site', { project_id: pick.value }); } catch (e) { $('si-message').textContent = (e as Error).message; return; }
+    const p = s.project, received = Number(s.money.received_since_start) + Number(s.money.received_before_start);
+    $('si-top').innerHTML = `<p>${esc([words(p.status), words(p.stage), p.location, p.target_date && `Target ${day(p.target_date)}`, `${s.photos} photo${s.photos === 1 ? '' : 's'}`].filter(Boolean).join(' · '))}${s.website?.published ? ` · <a href="${esc(s.website.url)}">Website page</a>` : ''}</p>${p.contract_value ? `<div class="bz-stats"><div><span>Contract</span><strong>${money(p.contract_value)}</strong></div><div><span>Received</span><strong>${money(received)}</strong></div><div><span>Still to receive</span><strong>${money(p.contract_value - received)}</strong></div><div><span>Spent since 20 Dec</span><strong>${money(s.money.spent_since_start)}</strong></div></div>` : ''}`;
+    $('si-tasks').innerHTML = taskList(s.tasks.filter((t: Row) => ['open', 'in_progress'].includes(t.status)));
+    const room = (id: string) => s.bathrooms.find((b: Row) => b.id === id)?.label;
+    $('si-tests').innerHTML = s.tests.map((t: Row) => `<li><div><strong>${esc(words(t.test_type))}</strong><span>${esc([words(t.status), room(t.bathroom_id), t.completed_on ? `Finished ${day(t.completed_on)}` : t.started_on && `Started ${day(t.started_on)}`, t.result_summary].filter(Boolean).join(' · '))}</span></div>${['pending', 'in_progress'].includes(t.status) ? `<button type="button" class="quiet" data-test="${esc(t.id)}">Record result</button>` : ''}</li>`).join('') || empty('No tests recorded.');
+    const steps: Record<string, [string, string]> = { required: ['ordered', 'Ordered'], ordered: ['delivered', 'Delivered'] };
+    $('si-mats').innerHTML = s.purchases.filter((m: Row) => m.status !== 'cancelled').map((m: Row) => `<li><div><strong>${esc(m.item)}</strong><span>${esc([words(m.status), m.quantity && `${m.quantity} ${m.unit ?? ''}`.trim(), m.supplier, m.amount && money(m.amount), m.status === 'required' && m.needed_by && `Needed ${day(m.needed_by)}`].filter(Boolean).join(' · '))}</span></div>${steps[m.status] ? `<button type="button" class="quiet" data-buy="${esc(m.id)}" data-next="${steps[m.status][0]}">${steps[m.status][1]}</button>` : ''}</li>`).join('') || empty('No materials recorded.');
+    $('si-diary').innerHTML = [...s.updates].sort((a: Row, b: Row) => String(b.visit_date).localeCompare(String(a.visit_date))).map((u: Row) => `<li><div><strong>${esc([day(u.visit_date), words(u.stage), room(u.bathroom_id)].filter(Boolean).join(' · '))}</strong><span>${esc(u.private_note || u.public_summary)}${u.next_step ? `<br>Next: ${esc(u.next_step)}` : ''}<br>${u.publication_status === 'published' ? 'On the website' : 'Private'}</span></div></li>`).join('') || empty('No site updates yet.');
+    $('si').hidden = false; $('si-message').textContent = '';
+  }
+  pick.addEventListener('change', () => { history.replaceState(null, '', `?p=${encodeURIComponent(pick.value)}`); load(); });
+  $('si-update').addEventListener('click', () => updateForm(s.project, s.today, s.bathrooms, load));
+  $('si-task').addEventListener('click', () => taskForm(projects, pick.value, load));
+  $('si-buy').addEventListener('click', () => openForm({ title: 'Material needed', op: 'save_purchase', args: { project_id: pick.value, status: 'required' }, fields: [{ name: 'item', label: 'Item', required: true }, { name: 'quantity', label: 'Quantity', type: 'number' }, { name: 'unit', label: 'Unit (for example boxes)' }, { name: 'supplier', label: 'Supplier' }, { name: 'needed_by', label: 'Needed by', type: 'date' }], done: load }));
+  $('si-photos').addEventListener('click', async () => {
+    const button = $('si-photos') as HTMLButtonElement; button.disabled = true;
+    try { location.assign((await business('upload_link', { project_id: pick.value })).path); } catch (e) { $('si-message').textContent = (e as Error).message; }
+    finally { button.disabled = false; }
+  });
+  $('si').addEventListener('click', async (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button'), data = button?.dataset ?? {};
+    if (data.test) { const t = s.tests.find((x: Row) => x.id === data.test); openForm({ title: `${words(t.test_type)}: result`, note: 'Choose Passed only when the test is finished and checked.', op: 'save_inspection', args: { id: t.id }, fields: [{ name: 'status', label: 'Result', type: 'select', options: [['', 'Choose…'], ['passed', 'Passed'], ['failed', 'Failed']], required: true }, { name: 'completed_on', label: 'Finished on', type: 'date', max: s.today, required: true }, { name: 'result_summary', label: 'What was seen', type: 'textarea', required: true }, { name: 'responsible_person', label: 'Checked by', value: t.responsible_person ?? '', required: true }], done: load }); }
+    if (data.buy) { button!.disabled = true; try { await business('save_purchase', { id: data.buy, status: data.next, [`${data.next}_on`]: s.today }); await load(); } catch (e) { button!.disabled = false; $('si-message').textContent = (e as Error).message; } }
+  });
+  watchDone($('si-tasks'), load);
+  if (await isOwner()) {
+    try {
+      projects = (await business('sites')).projects;
+      const group = (label: string, list: Row[]) => list.length ? `<optgroup label="${label}">${list.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</optgroup>` : '';
+      pick.innerHTML = group('Active', projects.filter((p) => p.status === 'active')) + group('Other', projects.filter((p) => p.status !== 'active'));
+      const wanted = new URLSearchParams(location.search).get('p');
+      if (projects.some((p) => p.id === wanted)) pick.value = wanted!;
+      if (projects.length) await load(); else $('si-message').textContent = 'No projects yet.';
+    } catch (e) { $('si-message').textContent = (e as Error).message; }
+  } else $('si-message').textContent = 'Site records are open to the owner account only.';
+</script>

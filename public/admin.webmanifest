@@ -15,6 +15,7 @@
   ],
   "shortcuts": [
     { "name": "Enquiries", "url": "/admin/enquiries" },
-    { "name": "Project operations", "url": "/admin/operations" }
+    { "name": "Sites", "url": "/admin/sites" },
+    { "name": "Finance", "url": "/admin/finance" }
   ]
 }

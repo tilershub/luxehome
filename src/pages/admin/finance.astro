@@ -1,0 +1,56 @@
+---
+import AdminShell from '../../components/admin/AdminShell.astro';
+import '../../styles/business-app.css';
+---
+<AdminShell title="Finance" active="finance">
+  <p id="fi-message" role="status">Loading…</p>
+  <div id="fi" hidden>
+    <section class="bz">
+      <div class="bz-row"><button type="button" id="fi-in">Money in</button><button type="button" id="fi-out">Money out</button><select id="fi-period" aria-label="Period"><option value="all">Since tracking began</option><option value="month">This month</option><option value="week">Last 7 days</option></select></div>
+      <div id="fi-stats"></div>
+    </section>
+    <section class="bz"><h2>We owe</h2><ul id="fi-owe" class="bz-list"></ul></section>
+    <section class="bz"><h2>Owed to us</h2><ul id="fi-due" class="bz-list"></ul></section>
+    <section class="bz"><h2>Agreed contracts still to pay</h2><ul id="fi-contracts" class="bz-list"></ul></section>
+    <section class="bz" id="split"><h2>Money to move between accounts</h2><p>These are plans. Tap “Moved” only after you have really moved the money.</p><ul id="fi-split" class="bz-list"></ul></section>
+    <section class="bz"><h2>Where the money went</h2><ul id="fi-cats" class="bz-list"></ul></section>
+    <section class="bz"><h2>Money in and out</h2><ul id="fi-tx" class="bz-list"></ul></section>
+  </div>
+</AdminShell>
+<script>
+  import { business, day, esc, isOwner, money, moneyForm, openForm, words, type Row } from '../../lib/business-app';
+  const $ = (id: string) => document.getElementById(id)!;
+  const period = $('fi-period') as HTMLSelectElement;
+  let d: Row = {};
+  const empty = (text: string) => `<li><span>${text}</span></li>`;
+  function from() {
+    if (period.value === 'all' || !d.today) return {};
+    const date = new Date(`${d.today}T00:00:00Z`);
+    if (period.value === 'month') date.setUTCDate(1); else date.setUTCDate(date.getUTCDate() - 6);
+    const iso = date.toISOString().slice(0, 10);
+    return { from: iso > d.start_date ? iso : d.start_date };
+  }
+  async function load() {
+    try { d = await business('finance', from()); } catch (e) { $('fi-message').textContent = (e as Error).message; return; }
+    const r = d.report, name = (id: string) => d.projects.find((p: Row) => p.id === id)?.name, sum = (kind: string) => d.obligations.filter((o: Row) => o.kind === kind).reduce((n: number, o: Row) => n + Number(o.outstanding), 0);
+    $('fi-stats').innerHTML = `<div class="bz-stats"><div><span>Money in</span><strong>${money(r.cash_in)}</strong></div><div><span>Money out</span><strong>${money(r.cash_out)}</strong></div><div><span>Difference</span><strong>${money(r.net_cash_movement)}</strong></div><div><span>From clients</span><strong>${money(r.client_and_site_visit_receipts)}</strong></div><div><span>From loans</span><strong>${money(r.loans_in)}</strong></div><div><span>We owe</span><strong>${money(sum('payable'))}</strong></div></div><p>${esc(day(r.from))} to ${esc(day(r.to))}. This is cash moved, not profit or your bank balance.</p>`;
+    const owed = (kind: string, action: string) => d.obligations.filter((o: Row) => o.kind === kind).map((o: Row) => `<li><div><strong>${esc(o.counterparty)}</strong><span>${esc([o.description, o.due_date && `Due ${day(o.due_date)}`, !o.verified && 'Amount not confirmed'].filter(Boolean).join(' · '))}</span></div><div class="bz-end"><b>${money(o.outstanding)}</b><button type="button" class="quiet" data-settle="${esc(o.id)}">${action}</button></div></li>`).join('');
+    $('fi-owe').innerHTML = owed('payable', 'Pay') || empty('Nothing owed.');
+    $('fi-due').innerHTML = owed('receivable', 'Received') || empty('Nothing due.');
+    $('fi-contracts').innerHTML = owed('commitment', 'Pay') || empty('None.');
+    $('fi-split').innerHTML = d.allocations.map((l: Row) => `<li><div><strong>${esc(words(l.account))}</strong><span>${esc(`From ${l.counterparty ?? 'receipt'}, ${day(l.occurred_on)}`)}</span></div><div class="bz-end"><b>${money(l.remaining)}</b><button type="button" class="quiet" data-moved="${esc(l.id)}">Moved</button></div></li>`).join('') || empty('Everything planned has been moved.');
+    $('fi-cats').innerHTML = (r.by_category ?? []).filter((c: Row) => Number(c.cash_out) > 0).map((c: Row) => `<li><div><strong>${esc(words(c.category))}</strong></div><b>${money(c.cash_out)}</b></li>`).join('') || empty('Nothing spent in this period.');
+    $('fi-tx').innerHTML = d.transactions.map((t: Row) => `<li><div><strong>${esc(t.counterparty ?? words(t.kind))}</strong><span>${esc([day(t.occurred_on), words(t.kind), t.category, name(t.project_id)].filter(Boolean).join(' · '))}</span></div><div class="bz-end">${Number(t.inflow) > 0 ? `<b class="bz-in">+${money(t.inflow)}</b>` : `<b>−${money(t.outflow)}</b>`}<button type="button" class="quiet" data-void="${esc(t.id)}" aria-label="Cancel this entry: ${esc(t.counterparty ?? t.kind)}">Fix</button></div></li>`).join('') || empty('Nothing recorded in this period.');
+    $('fi').hidden = false; $('fi-message').textContent = '';
+  }
+  $('fi-in').addEventListener('click', () => moneyForm('in', d as any, load));
+  $('fi-out').addEventListener('click', () => moneyForm('out', d as any, load));
+  period.addEventListener('change', load);
+  $('fi').addEventListener('click', (event) => {
+    const data = (event.target as HTMLElement).closest<HTMLElement>('button')?.dataset ?? {};
+    if (data.settle) { const o = d.obligations.find((x: Row) => x.id === data.settle); moneyForm(o.kind === 'receivable' ? 'in' : 'out', d as any, load, o); }
+    if (data.moved) { const l = d.allocations.find((x: Row) => x.id === data.moved); openForm({ title: `Moved to ${words(l.account)}`, note: 'Record this only after the money has really moved.', op: 'record_allocation_transfer', args: { allocation_id: l.id }, fields: [{ name: 'amount', label: 'Amount moved (LKR)', type: 'number', value: String(l.remaining), required: true }, { name: 'transferred_on', label: 'Date', type: 'date', value: d.today, max: d.today, required: true }], done: load }); }
+    if (data.void) { const t = d.transactions.find((x: Row) => x.id === data.void); openForm({ title: 'Cancel this entry', note: `${t.counterparty ?? words(t.kind)}, ${money(Number(t.inflow) || t.outflow)}, ${day(t.occurred_on)}. It stays in the history but no longer counts. Then record the right one.`, button: 'Cancel entry', op: 'correct_transaction', args: { id: t.id }, fields: [{ name: 'reason', label: 'What was wrong', required: true }], done: load }); }
+  });
+  if (await isOwner()) await load(); else $('fi-message').textContent = 'Finance is open to the owner account only.';
+</script>

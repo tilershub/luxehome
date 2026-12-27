@@ -5,7 +5,7 @@ import { join } from 'node:path';
 const staticRoutes = [
   '/blog', '/shop', '/team', '/how-we-build', '/overseas-bathroom-renovation', '/contact', '/book-site-inspection', '/pricing-guide', '/faq', '/how-it-works', '/bathroom-renovation', '/materials-brands', '/warranty-aftercare', '/terms', '/warranty-terms', '/payment-cancellation', '/about', '/thank-you', '/cart',
   '/admin', '/admin/cms', '/admin/cms/projects',
-  '/admin/operations', '/admin/operations/tasks',
+  '/admin/operations', '/admin/operations/tasks', '/admin/sites', '/admin/finance',
   '/admin/cms/blog', '/admin/cms/pages', '/admin/cms/products', '/admin/cms/categories',
   '/admin/cms/inspections', '/admin/cms/team', '/admin/cms/media', '/admin/cms/settings',
   '/admin/luxehome', '/admin/blog', '/admin/shop', '/admin/projects', '/admin/crm',
