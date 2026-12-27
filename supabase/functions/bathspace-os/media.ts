@@ -117,6 +117,8 @@ const magick = () => ready ??= (async () => {
   const wasm = await Deno.readFile(new URL('magick.wasm', import.meta.resolve('npm:@imagemagick/magick-wasm@0.0.35')));
   await initializeImageMagick(wasm);
 })();
+/** Used by /health: photos can only be prepared when this loads. */
+export const imaging = () => magick().then(() => true, () => false);
 function resize(bytes: Uint8Array, widths: number[]): { width: number; height: number; out: Map<number, Uint8Array> } {
   const settings = new MagickReadSettings();
   // Decode JPEGs at a reduced scale to stay inside the 256 MB and CPU limits.

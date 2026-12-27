@@ -3,7 +3,7 @@
 import { b64url, call, KEY, media, oauth, sha256, token, UserError, BASE, video } from './core.ts';
 import { lookUp } from './youtube.ts';
 import { describe, problem, SCOPE, TOOLS } from './tools.ts';
-import { derive, download, process, publishPhoto, removePublic, signedLink, storeDocument, storePhoto } from './media.ts';
+import { derive, download, imaging, process, publishPhoto, removePublic, signedLink, storeDocument, storePhoto } from './media.ts';
 
 const SITE = 'https://luxehome.lk', RESOURCE = `${SITE}/api/mcp`;
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => new Response(body === null ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers } });
@@ -192,6 +192,7 @@ Deno.serve(async (req) => {
   try {
     if (path === '/mcp') return await mcp(req);
     if (path === '/upload' && (req.method === 'GET' || req.method === 'POST')) return await upload(req);
+    if (path === '/health' && req.method === 'GET') return json({ ok: true, tools: TOOLS.length, photos: await imaging() });
     if (req.method !== 'POST') return json({ error: 'Not found' }, 404);
     if (path === '/files') return await files(req);
     if (path === '/oauth/approve') return await approve(req);
