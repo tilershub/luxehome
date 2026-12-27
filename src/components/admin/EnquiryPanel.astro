@@ -1,0 +1,115 @@
+---
+/* First thing on the admin home: who is waiting, and phone alerts. */
+---
+<section class="ep" id="ep" aria-labelledby="ep-title">
+  <div class="ep-head"><h2 id="ep-title">New enquiries</h2><a href="/admin/enquiries">All enquiries →</a></div>
+  <div id="ep-list" class="ep-list" aria-live="polite"><p>Loading…</p></div>
+</section>
+<section class="ep ep-app" aria-labelledby="ep-app-title">
+  <h2 id="ep-app-title">Alerts on this device</h2>
+  <p id="ep-app-text">Checking alerts…</p>
+  <div class="ep-actions">
+    <button type="button" id="ep-install" hidden>Add to home screen</button>
+    <button type="button" id="ep-on" hidden>Turn on enquiry alerts</button>
+    <button type="button" id="ep-test" hidden>Send a test alert</button>
+    <button type="button" id="ep-off" class="quiet" hidden>Turn off</button>
+  </div>
+</section>
+<script>
+  import { createClient } from '@supabase/supabase-js';
+  import { LUXE_SUPABASE_KEY, LUXE_SUPABASE_URL } from '../../lib/luxe-supabase';
+  import { normalizeEnquiryPhone, sriLankaDate } from '../../lib/enquiry-funnel.mjs';
+
+  const sb = createClient(LUXE_SUPABASE_URL, LUXE_SUPABASE_KEY);
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const list = $('ep-list'), text = $('ep-app-text'), on = $<HTMLButtonElement>('ep-on'), off = $<HTMLButtonElement>('ep-off'), test = $<HTMLButtonElement>('ep-test'), install = $<HTMLButtonElement>('ep-install');
+
+  function waited(iso: string) {
+    const hours = Math.floor((Date.now() - Date.parse(iso)) / 3600000);
+    if (hours < 1) return 'just now';
+    if (hours < 48) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
+    return `${Math.floor(hours / 24)} days ago`;
+  }
+  async function load() {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) return;
+    const [fresh, due] = await Promise.all([
+      sb.from('lx_site_inspections').select('id,name,phone,location,created_at', { count: 'exact' }).eq('status', 'new').order('created_at', { ascending: false }).limit(5),
+      sb.from('lx_site_inspections').select('id', { count: 'exact', head: true }).in('status', ['contacted', 'scheduled']).lte('follow_up_on', sriLankaDate()),
+    ]);
+    if (fresh.error || due.error) { list.innerHTML = '<p>Enquiries could not be loaded. Pull down to refresh or try again shortly.</p>'; return; }
+    const total = fresh.count ?? 0;
+    $('ep-title').textContent = total ? `New enquiries (${total})` : 'New enquiries';
+    (navigator as any)[total ? 'setAppBadge' : 'clearAppBadge']?.(total || undefined)?.catch?.(() => {});
+    list.innerHTML = (fresh.data.length ? fresh.data.map((e) => {
+      const phone = normalizeEnquiryPhone(e.phone);
+      const hello = encodeURIComponent(`Hello ${e.name || ''}, thank you for your BathSpace bathroom enquiry. We would like to discuss your project requirements with you.`);
+      return `<article><div><strong>${esc(e.name || 'Unnamed enquiry')}</strong><span>${esc(e.location || 'Location not given')} · ${esc(waited(e.created_at))}</span></div>${phone ? `<nav><a href="https://wa.me/${esc(phone)}?text=${hello}" target="_blank" rel="noopener noreferrer">WhatsApp</a><a href="tel:+${esc(phone)}">Call</a></nav>` : ''}</article>`;
+    }).join('') : '<p>Everyone has been answered.</p>')
+      + (total > fresh.data.length ? `<p><a href="/admin/enquiries?show=new">See all ${total} new enquiries →</a></p>` : '')
+      + (due.count ? `<p><a href="/admin/enquiries?show=due">${due.count} follow-up${due.count === 1 ? '' : 's'} due →</a></p>` : '');
+  }
+
+  const alerts = (body: Record<string, unknown>) => sb.functions.invoke('enquiry-alert', { body });
+  const installed = matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true;
+  const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const show = (message: string, ...buttons: HTMLButtonElement[]) => { text.textContent = message; for (const b of [on, off, test]) b.hidden = !buttons.includes(b); };
+  const keyBytes = (key: string) => Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+  const register = (sub: PushSubscription) => alerts({ op: 'register', endpoint: sub.endpoint, label: iphone ? 'iPhone or iPad' : /Android/.test(navigator.userAgent) ? 'Android' : 'Computer' });
+
+  async function state() {
+    if (iphone && !installed) return show('On iPhone: tap Share in Safari, then “Add to Home Screen”. Open the new LUXEhome icon to turn on alerts.');
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return show('This browser cannot receive alerts. Use Chrome on Android, or the home-screen app on iPhone.');
+    if (Notification.permission === 'denied') return show('Alerts are blocked for this app. Allow notifications for LUXEhome in your phone’s settings, then come back.');
+    const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+    if (!sub || Notification.permission !== 'granted') return show('Get an alert on this device as soon as someone sends an enquiry.', on);
+    // Keeps the record right after a phone refreshes its alert address.
+    const { error } = await register(sub);
+    show(error ? 'Alerts are on, but the alert service did not answer. Try again shortly.' : 'Enquiry alerts are on for this device.', test, off);
+  }
+  on.addEventListener('click', async () => {
+    on.disabled = true;
+    try {
+      if (await Notification.requestPermission() !== 'granted') return await state();
+      const { data, error } = await alerts({ op: 'key' });
+      if (error) throw error;
+      const reg = await navigator.serviceWorker.ready;
+      await (await reg.pushManager.getSubscription())?.unsubscribe();
+      const saved = await register(await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(data.key) }));
+      if (saved.error) throw saved.error;
+      await state();
+    } catch (e) { console.error(e); show('Alerts could not be turned on. Check your connection and try again.', on); }
+    finally { on.disabled = false; }
+  });
+  off.addEventListener('click', async () => {
+    const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+    if (sub) { await alerts({ op: 'remove', endpoint: sub.endpoint }); await sub.unsubscribe(); }
+    await state();
+  });
+  test.addEventListener('click', async () => {
+    const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+    if (!sub) return state();
+    text.textContent = 'Sending…';
+    const { data, error } = await alerts({ op: 'test', endpoint: sub.endpoint });
+    text.textContent = !error && data?.sent ? 'Test sent. It should appear in a few seconds.' : 'The test alert was not accepted. Turn alerts off and on again.';
+  });
+
+  let prompt: any = null;
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); prompt = e; install.hidden = false; });
+  install.addEventListener('click', async () => { await prompt?.prompt(); install.hidden = true; });
+  addEventListener('appinstalled', () => { install.hidden = true; });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+  load(); state();
+</script>
+<style is:global>
+  .ep{background:#fff;border:1px solid #2b322a16;border-radius:12px;padding:18px 20px;margin-bottom:16px}
+  .ep h2{font:600 19px Jost,system-ui,sans-serif;margin:0}.ep p{margin:8px 0;font-size:15px;color:#4d574b}.ep a{color:#46553f;font-weight:600}
+  .ep-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:6px}
+  .ep article{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-top:1px solid #2b322a14}
+  .ep article strong{display:block;font-size:16px;overflow-wrap:anywhere}.ep article span{font-size:14px;color:#5d675b}
+  .ep nav{display:flex;gap:8px;flex:none}.ep nav a,.ep button{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:8px;border:0;background:#5c6b56;color:#fff;font:600 15px Jost,system-ui,sans-serif;text-decoration:none;cursor:pointer}
+  .ep nav a+a,.ep button.quiet{background:#eef1ea;color:#2b322a}.ep button:disabled{opacity:.6}.ep [hidden]{display:none!important}
+  .ep-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  @media(max-width:480px){.ep article{align-items:stretch;flex-direction:column;gap:9px}.ep nav a{flex:1;justify-content:center}}
+</style>

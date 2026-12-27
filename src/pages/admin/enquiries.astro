@@ -107,6 +107,8 @@ import AdminShell from '../../components/admin/AdminShell.astro';
   let enquiries: Enquiry[] = [];
   let loaded = false;
   let openId: string | null = null;
+  const wanted = new URLSearchParams(location.search).get('show') || '';
+  if ([...filter.options].some((option) => option.value === wanted)) filter.value = wanted;
   let page = 0;
   const perPage = 12;
   const statusLabels: Record<string, string> = {
@@ -249,6 +251,7 @@ import AdminShell from '../../components/admin/AdminShell.astro';
       '<div class="enq-actions">' +
         (wa ? '<a href="' + esc(wa) + '" target="_blank" rel="noopener noreferrer">WhatsApp</a>' : '') +
         (tel ? '<a href="tel:+' + esc(tel) + '">Call</a>' : '') +
+        (item.status === 'new' ? '<button type="button" data-contacted-id="' + esc(item.id) + '">Mark as contacted</button>' : '') +
         '<button type="button" data-toggle-id="' + esc(item.id) + '" aria-expanded="' + expanded + '">' +
           (expanded ? 'Hide details' : 'Details & follow-up') + '</button>' +
       '</div>' +
@@ -392,6 +395,16 @@ import AdminShell from '../../components/admin/AdminShell.astro';
   }
   refresh.addEventListener('click', load);
 
+  list.addEventListener('click', async event => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-contacted-id]');
+    if (!button) return;
+    button.disabled = true;
+    const { data, error } = await client.from('lx_site_inspections').update({ status: 'contacted' })
+      .eq('id', button.dataset.contactedId!).select('id,status,updated_at').single();
+    if (error) { button.disabled = false; button.textContent = 'Could not save, try again'; return; }
+    Object.assign(enquiries.find(item => item.id === data.id) || {}, data);
+    render();
+  });
   list.addEventListener('click', event => {
     const target = event.target as HTMLElement;
     const toggle = target.closest<HTMLButtonElement>('[data-toggle-id]');

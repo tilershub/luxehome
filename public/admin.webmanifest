@@ -1,0 +1,20 @@
+{
+  "id": "/admin",
+  "name": "LUXEhome Admin",
+  "short_name": "LUXEhome",
+  "description": "Enquiries, projects and proposals for the LUXEhome team.",
+  "start_url": "/admin",
+  "scope": "/admin",
+  "display": "standalone",
+  "background_color": "#f7f3eb",
+  "theme_color": "#253029",
+  "icons": [
+    { "src": "/admin-app/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/admin-app/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/admin-app/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Enquiries", "url": "/admin/enquiries" },
+    { "name": "Project operations", "url": "/admin/operations" }
+  ]
+}

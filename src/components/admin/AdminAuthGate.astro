@@ -6,13 +6,15 @@
     <p>We’ll send a secure, one-time sign-in link to an authorised administrator or editor.</p>
     <label>Email<input id="admin-magic-email" type="email" autocomplete="email" placeholder="name@example.com" required /></label>
     <button type="submit">Email me a sign-in link</button>
-    <p id="admin-magic-status" class="status"></p>
+    <p id="admin-magic-status" class="status" role="status"></p>
+    <div id="admin-code" hidden><label>Using the home-screen app? Paste the link or code from the email<input id="admin-code-input" type="text" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" /></label><button type="button" id="admin-code-go">Sign in here</button></div>
     <a href="/">← Return to the website</a>
   </form>
 </div>
 <script>
   import { createClient } from '@supabase/supabase-js';
   import { LUXE_SUPABASE_KEY as key, LUXE_SUPABASE_URL as url } from '../../lib/luxe-supabase';
+  import { readSignIn } from '../../lib/admin-sign-in.mjs';
   const gate=document.getElementById('admin-auth-gate'),form=document.getElementById('admin-magic-form'),emailInput=document.getElementById('admin-magic-email'),status=document.getElementById('admin-magic-status');
   if(!url||!key){status.textContent='Supabase is not configured.'}
   else{
@@ -44,6 +46,17 @@
       status.textContent=error?error.message:`Check ${email} and open the sign-in link on this device.`;
       emailInput.disabled=false;
       button.disabled=false;
+      if(!error)document.getElementById('admin-code').hidden=false;
+    });
+    // A link opened from the email signs in the browser, not an iPhone
+    // home-screen app, so the app takes the copied link (or code) itself.
+    document.getElementById('admin-code-go')?.addEventListener('click',async()=>{
+      const go=document.getElementById('admin-code-go'),sign=readSignIn(document.getElementById('admin-code-input').value,emailInput.value,url);
+      if(!sign){status.textContent='Paste the whole sign-in link, or the code, from the email.';return}
+      go.disabled=true;status.textContent='Signing in…';
+      const {error}=await sb.auth.verifyOtp(sign);
+      if(!error){location.assign('/admin');return}
+      status.textContent='That link or code did not work. It may have been used or expired: ask for a new email, and copy the link without opening it.';go.disabled=false;
     });
     window.addEventListener('admin-sign-out',async()=>{await sb.auth.signOut();location.assign('/admin')});
   }

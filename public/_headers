@@ -25,3 +25,9 @@
 
 /sitemap-0.xml
   Cache-Control: public, max-age=86400
+
+/admin-sw.js
+  Cache-Control: no-cache
+/admin.webmanifest
+  Content-Type: application/manifest+json
+  Cache-Control: no-cache
