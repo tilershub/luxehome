@@ -1,0 +1,102 @@
+---
+import AdminShell from '../../../components/admin/AdminShell.astro';
+import '../../../styles/business-app.css';
+import { MODULES } from '../../../lib/admin-modules';
+export const getStaticPaths = () => Object.entries(MODULES).map(([module, m]) => ({ params: { module }, props: { title: m.title } }));
+const { module } = Astro.params, { title } = Astro.props;
+---
+<AdminShell title={title} active={module}>
+  <div id="dk" data-module={module}>
+    <nav class="bz-tabs" id="dk-tabs" aria-label="Sections" hidden></nav>
+    <p id="dk-message" role="status">Loading…</p>
+    <section class="bz" id="dk-list" hidden>
+      <div class="bz-tools"><input type="search" id="dk-find" aria-label="Search this list" placeholder="Search" /><select id="dk-status" aria-label="Status"></select><button type="button" id="dk-view" class="quiet">Board</button><button type="button" id="dk-add"></button></div>
+      <div id="dk-rows" aria-live="polite"></div>
+    </section>
+    <div id="dk-custom" hidden></div>
+  </div>
+</AdminShell>
+<script>
+  import { business, esc, myAccess, words, type Row } from '../../../lib/business-app';
+  import { facts, fileLinks, MODULES, type Ctx, type Tab } from '../../../lib/admin-modules';
+  import { CUSTOM } from '../../../lib/admin-custom';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const mod = MODULES[$('dk').dataset.module!], me = await myAccess(), url = new URLSearchParams(location.search);
+  const tabs = (mod.tabs ?? []).filter((t) => me.modules.includes(t.need));
+  const find = $<HTMLInputElement>('dk-find'), pick = $<HTMLSelectElement>('dk-status'), view = $<HTMLButtonElement>('dk-view'), add = $<HTMLButtonElement>('dk-add');
+  let c: Ctx, tab: Tab | null = null, rows: Row[] = [], board = false, late = url.get('show') === 'overdue', turn = 0;
+  const say = (t: string) => { $('dk-message').textContent = t; $('dk-message').hidden = !t; };
+  const badge = (t: Tab, r: Row) => { const b = t.badge?.(r); return b ? `<span class="bz-badge ${b[1] ?? ''}">${esc(b[0])}</span>` : ''; };
+  // Notes may hold our own <b class="bz-late"> marker; everything else is escaped.
+  const note = (t: Tab, r: Row) => (t.note?.(r, c) ?? []).filter(Boolean).map((x) => { const m = /^<b class="bz-late">(.*)<\/b>$/.exec(String(x)); return m ? `<b class="bz-late">${esc(m[1])}</b>` : esc(x); }).join(' · ');
+  const item = (t: Tab, r: Row, i: number) => `<li><button type="button" class="bz-open" data-row="${i}"><strong>${esc(t.title(r, c))}</strong><span>${note(t, r)}</span></button>${badge(t, r)}</li>`;
+  const field = (t: Tab) => t.field ?? 'status';
+  function draw() {
+    if (!tab) return;
+    const t = tab, shown = rows.filter((r) => (!pick.value || r[field(t)] === pick.value) && (!late || ((r.due_date ?? r.followup_date) && (r.due_date ?? r.followup_date) < c.today && !['done', 'cancelled', 'lost'].includes(r.status ?? r.stage))));
+    if (board && t.board) $('dk-rows').innerHTML = `<div class="bz-board" tabindex="0" aria-label="Board">${t.board.map((s) => { const list = rows.filter((r) => r[field(t)] === s); return `<section><h3>${esc(words(s))} (${list.length})</h3>${list.map((r) => `<button type="button" data-row="${rows.indexOf(r)}"><strong>${esc(t.title(r, c))}</strong><span>${note(t, r)}</span></button>`).join('')}</section>`; }).join('')}</div>`;
+    else $('dk-rows').innerHTML = shown.length ? `${late ? '<p>Showing overdue only. <a href="?">Show all</a></p>' : ''}<ul class="bz-list">${shown.map((r) => item(t, r, rows.indexOf(r))).join('')}</ul>${rows.length === 100 ? '<p>Showing the latest 100. Search to find older ones.</p>' : ''}` : `<p>${esc(find.value || pick.value || late ? 'Nothing matches.' : t.empty)}</p>`;
+    if (t.type === 'media' && shown.length) thumbs(shown.slice(0, 60));
+  }
+  async function thumbs(list: Row[]) {
+    const links = await fileLinks(list.map((r) => r.id), true).catch(() => ({} as Record<string, string>));
+    document.querySelectorAll<HTMLElement>('#dk-rows [data-row]').forEach((b) => { const link = links[rows[+b.dataset.row!]?.id]; if (!link || b.querySelector('img')) return; const img = new Image(); img.loading = 'lazy'; img.alt = ''; img.src = link; img.className = 'dk-thumb'; b.prepend(img); b.classList.add('dk-photo'); });
+  }
+  async function load() {
+    const t = tab!, my = ++turn; say(rows.length ? '' : 'Loading…');
+    try { const r = await business('records', { record_type: t.type, query: find.value.trim(), limit: 100 }); if (my !== turn) return; rows = r.records; say(''); $('dk-list').hidden = false; draw(); }
+    catch (e) { if (my === turn) say((e as Error).message); }
+  }
+  async function show(r: Row) {
+    const t = tab!, box = document.createElement('dialog'); box.className = 'bz-dialog wide';
+    const acts = (t.actions ?? []).filter((a) => (!a.need || me.modules.includes(a.need)) && (!a.when || a.when(r)));
+    box.innerHTML = `<h2>${esc(t.title(r, c))}</h2><p>${esc(r.id)} ${badge(t, r)}</p><p>${note(t, r)}</p><dl class="bz-facts">${facts(t, r)}</dl><div class="bz-row">${acts.map((a, i) => `<button type="button" class="${i ? 'quiet' : ''}" data-act="${i}">${esc(a.label)}</button>`).join('')}<button type="button" class="quiet" data-close>Close</button></div><div data-related></div>`;
+    document.body.append(box); box.showModal(); box.addEventListener('close', () => box.remove());
+    box.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('button'); if (!b) return; if ('close' in b.dataset) return box.close(); if (b.dataset.act) { box.close(); acts[+b.dataset.act].run(r, { ...c, reload: load }); } });
+    const area = box.querySelector('[data-related]')!;
+    const all = Object.values(MODULES).flatMap((m) => m.tabs ?? []);
+    for (const [type, label] of t.related ?? []) {
+      const rt = all.find((x) => x.type === type);
+      const found = await business('records', { record_type: type, query: type === 'transactions' ? r.name : r.id, limit: 20 }).catch(() => null);
+      const list = (found?.records ?? []).filter((x: Row) => x.id !== r.id); if (!list.length) continue;
+      area.insertAdjacentHTML('beforeend', `<h3>${esc(label)}</h3><ul class="bz-list">${list.map((x: Row) => `<li><div><strong>${esc(rt ? rt.title(x, c) : x.name ?? x.counterparty ?? x.id)}</strong><span>${rt ? note(rt, x) : esc([x.occurred_on, x.inflow > 0 ? `LKR ${x.inflow} in` : x.outflow > 0 && `LKR ${x.outflow} out`, x.stage && words(x.stage), x.category].filter(Boolean).join(' · '))}</span></div>${type === 'projects' ? `<a href="/admin/sites?p=${esc(x.id)}">Open</a>` : type === 'quotations' ? `<a href="/admin/quote?id=${esc(x.id)}">Open</a>` : rt ? badge(rt, x) : ''}</li>`).join('')}</ul>`);
+    }
+  }
+  function choose(t: Tab, push = true) {
+    tab = t; rows = []; find.value = ''; board = false;
+    $('dk-custom').hidden = true; $('dk-list').hidden = true;
+    pick.innerHTML = `<option value="">All</option>${(t.status ?? []).map((s) => `<option value="${s}">${esc(words(s))}</option>`).join('')}`; pick.hidden = !t.status;
+    view.hidden = !t.board; view.textContent = 'Board'; add.hidden = !t.add; add.textContent = t.add?.label ?? '';
+    mark(t.type); if (push) history.replaceState(null, '', `?tab=${t.type}`);
+    return load();
+  }
+  const mark = (key: string) => document.querySelectorAll<HTMLElement>('#dk-tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === key)));
+  async function custom() {
+    tab = null; mark('custom'); $('dk-list').hidden = true; say('Loading…');
+    try { await CUSTOM[mod.custom!]($('dk-custom'), c); $('dk-custom').hidden = false; say(''); } catch (e) { say((e as Error).message); }
+  }
+  $('dk-tabs').addEventListener('click', (e) => { const key = (e.target as HTMLElement).closest<HTMLElement>('button')?.dataset.tab; late = false; if (key === 'custom') custom(); else if (key) choose(tabs.find((t) => t.type === key)!); });
+  let timer = 0; find.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(load, 300); });
+  pick.addEventListener('change', () => { board = false; view.textContent = 'Board'; draw(); });
+  view.addEventListener('click', () => { board = !board; view.textContent = board ? 'List' : 'Board'; draw(); });
+  add.addEventListener('click', () => tab?.add?.run({ ...c, reload: load }));
+  $('dk-rows').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-row]'); if (!b) return; const r = rows[+b.dataset.row!]; if (tab!.type === 'quotations') location.assign(`/admin/quote?id=${r.id}`); else show(r); });
+  const allowed = tabs.length || (mod.custom && me.modules.includes({ settings: 'settings', marketing: 'marketing', calendar: 'tasks' }[mod.custom]!));
+  if (!allowed) say('Your account cannot open this.');
+  else try {
+    c = { ...(await business('options')), modules: me.modules, reload: load } as Ctx;
+    const names = [...tabs.map((t) => [t.type, t.label]), ...(mod.custom && tabs.length ? [['custom', words(mod.custom)]] : [])];
+    $('dk-tabs').innerHTML = names.map(([k, l]) => `<button type="button" data-tab="${k}">${esc(l)}</button>`).join(''); $('dk-tabs').hidden = names.length < 2;
+    const first = tabs.find((t) => t.type === url.get('tab')) ?? tabs[0];
+    if (!first || url.get('tab') === 'custom') await custom();
+    else {
+      const status = url.get('status'), open = url.get('open'), quick = url.get('q');
+      const waiting = choose(first, false); if (status) pick.value = status; if (quick || open) find.value = (quick || open)!; if (quick || open) await load(); else await waiting;
+      const row = open && rows.find((r) => r.id === open); if (row) { show(row); find.value = ''; load(); }
+    }
+  } catch (e) { say((e as Error).message); }
+</script>
+<style is:global>
+  .dk-thumb{width:84px;height:84px;object-fit:contain;background:#eef1ea;border-radius:8px;grid-row:span 2}.bz .dk-photo{display:grid;grid-template-columns:84px 1fr;gap:0 14px;align-items:center}
+  .dk-day{font:600 16px Jost,system-ui,sans-serif;margin:18px 0 0}.bz-list .bz-badge{flex:none}
+</style>

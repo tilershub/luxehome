@@ -1,0 +1,88 @@
+---
+/* On every admin page: search, the quick-add menu and unsent drafts. */
+import '../../styles/business-app.css';
+---
+<div class="at" id="at" hidden>
+  <button type="button" id="at-find">Search</button>
+  <button type="button" id="at-add">+ Add</button>
+</div>
+<p class="at-drafts" id="at-drafts" role="status" hidden><span></span><button type="button">Review</button></p>
+<script>
+  import { business, day, drafts, dropDraft, esc, moneyForm, myAccess, notice, sendDraft, updateForm, type Row } from '../../lib/business-app';
+  import { newAttendance, newCustomer, newPurchase, newVisit, payPerson, type Ctx } from '../../lib/admin-modules';
+  const $ = (id: string) => document.getElementById(id)!;
+  const me = await myAccess(), has = (m: string) => me.modules.includes(m), website = ['owner', 'manager', 'editor'].includes(me.role ?? '');
+  document.querySelectorAll<HTMLElement>('[data-need]').forEach((a) => { a.hidden = !(a.dataset.need === 'website' ? website : has(a.dataset.need!)); });
+
+  const refresh = () => location.reload();
+  const context = async (): Promise<Ctx> => ({ ...(await business('options')), modules: me.modules, reload: refresh } as Ctx);
+  const project = (c: Ctx, title: string, go: (p: Row) => void) => {
+    const list = c.projects.filter((p) => p.status === 'active');
+    if (list.length === 1) return go(list[0]);
+    sheet(title, (list.length ? list : c.projects).map((p) => ({ label: p.name, run: () => go(p) })));
+  };
+  const actions: [string, string, string, (c: Ctx) => void][] = [
+    ['money-out', 'Money out', 'finance', (c) => moneyForm('out', c, refresh)],
+    ['money-in', 'Money in', 'finance', (c) => moneyForm('in', c, refresh)],
+    ['update', 'Site update', 'sites', (c) => project(c, 'Which project?', async (p) => { const s = await business('site', { project_id: p.id }); updateForm(s.project, s.today, s.bathrooms, refresh); })],
+    ['photos', 'Site photos', 'sites', (c) => project(c, 'Photos for which project?', async (p) => location.assign((await business('upload_link', { project_id: p.id })).path))],
+    ['lead', 'New customer', 'sales', newCustomer],
+    ['visit', 'Site visit', 'sales', (c) => newVisit(c)],
+    ['pay', 'Pay a person', 'finance', (c) => payPerson(c)],
+    ['work-day', 'Work day', 'people', newAttendance],
+    ['material', 'Material', 'procurement', (c) => newPurchase(c)],
+    ['cash', 'Check cash', 'finance', () => location.assign('/admin/finance#cash')],
+  ];
+  function sheet(title: string, items: { label: string; run: () => void }[]) {
+    const box = document.createElement('dialog'); box.className = 'bz-dialog';
+    box.innerHTML = `<h2>${esc(title)}</h2><div class="at-grid">${items.map((x, i) => `<button type="button" data-i="${i}">${esc(x.label)}</button>`).join('')}</div><div class="bz-row"><button type="button" class="quiet" data-close>Close</button></div>`;
+    document.body.append(box); box.showModal(); box.addEventListener('close', () => box.remove());
+    box.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('button'); if (!b) return; box.close(); if (b.dataset.i) items[+b.dataset.i].run(); });
+  }
+  const start = async (run: (c: Ctx) => void | Promise<void>) => { try { await run(await context()); } catch (e) { notice((e as Error).message); } };
+  const mine = actions.filter(([, , need]) => has(need));
+  if (me.modules.length) $('at').hidden = false;
+  $('at-add').hidden = !mine.length;
+  $('at-add').addEventListener('click', () => sheet('Add', mine.map(([, label, , run]) => ({ label, run: () => start(run) }))));
+
+  const places: Record<string, string> = { customers: '/admin/desk/sales?open=', projects: '/admin/sites?p=', quotations: '/admin/quote?id=', people: '/admin/desk/people?open=', suppliers: '/admin/desk/materials?tab=suppliers&open=', transactions: '/admin/finance?s=register&find=', tasks: '/admin/desk/tasks?open=' };
+  $('at-find').addEventListener('click', () => {
+    const box = document.createElement('dialog'); box.className = 'bz-dialog wide'; let timer = 0, turn = 0;
+    box.innerHTML = '<label>Search customers, projects, money and people<input type="search" autocomplete="off" /></label><ul class="bz-list" aria-live="polite"></ul><div class="bz-row"><button type="button" class="quiet">Close</button></div>';
+    document.body.append(box); box.showModal(); box.addEventListener('close', () => box.remove()); box.querySelector('button')!.addEventListener('click', () => box.close());
+    const list = box.querySelector('ul')!;
+    box.querySelector('input')!.addEventListener('input', (e) => {
+      const query = (e.target as HTMLInputElement).value.trim(), my = ++turn; clearTimeout(timer);
+      if (query.length < 2) { list.innerHTML = ''; return; }
+      timer = window.setTimeout(async () => {
+        try { const { results } = await business('find', { query }); if (my !== turn) return; list.innerHTML = results.map((r: Row) => `<li><div><strong><a href="${places[r.kind]}${encodeURIComponent(r.id)}">${esc(r.title || r.id)}</a></strong><span>${esc([r.id, r.note].filter(Boolean).join(' · '))}</span></div></li>`).join('') || '<li><span>Nothing found.</span></li>'; }
+        catch (x) { list.innerHTML = `<li><span>${esc((x as Error).message)}</span></li>`; }
+      }, 300);
+    });
+  });
+
+  const bar = $('at-drafts');
+  const showDrafts = () => { const n = drafts().length; bar.hidden = !n; bar.querySelector('span')!.textContent = `${n} draft${n === 1 ? '' : 's'} on this phone. Not saved in the business records yet.`; };
+  window.addEventListener('lx-drafts', showDrafts); showDrafts();
+  bar.querySelector('button')!.addEventListener('click', () => {
+    const box = document.createElement('dialog'); box.className = 'bz-dialog';
+    const draw = () => { const list = drafts(); if (!list.length) return box.close();
+      box.innerHTML = `<h2>Drafts, not saved yet</h2><p>These are only on this phone.</p><ul class="bz-list">${list.map((d) => `<li><div><strong>${esc(d.title)}</strong><span>${esc([d.args.amount && `LKR ${d.args.amount}`, d.args.counterparty ?? d.args.name ?? d.args.item, day(new Date(d.at).toISOString())].filter(Boolean).join(' · '))}</span></div><div class="bz-end"><button type="button" data-send="${d.args.request_id}">Save now</button><button type="button" class="quiet" data-drop="${d.args.request_id}">Delete</button></div></li>`).join('')}</ul><p class="bz-error" role="alert"></p><button type="button" class="quiet" data-close>Close</button>`; };
+    document.body.append(box); draw(); box.showModal(); box.addEventListener('close', () => box.remove());
+    box.addEventListener('click', async (e) => {
+      const b = (e.target as HTMLElement).closest('button'); if (!b) return; if ('close' in b.dataset) return box.close();
+      if (b.dataset.drop) { dropDraft(b.dataset.drop); draw(); }
+      if (b.dataset.send) { b.disabled = true; try { await sendDraft(drafts().find((d) => d.args.request_id === b.dataset.send)!); draw(); } catch (x) { box.querySelector('.bz-error')!.textContent = (x as Error).message; b.disabled = false; } }
+    });
+  });
+  // Home-screen shortcuts open /admin?do=…
+  const wanted = mine.find(([key]) => key === new URLSearchParams(location.search).get('do'));
+  if (wanted) { history.replaceState(null, '', location.pathname); start(wanted[3]); }
+</script>
+<style is:global>
+  .at{position:fixed;right:24px;bottom:24px;z-index:25;display:flex;gap:8px}.at[hidden],.at button[hidden]{display:none}.at button{min-height:50px;padding:0 20px;border:0;border-radius:26px;background:#c9a24b;color:#1e2620;font:600 16px Jost,system-ui,sans-serif;box-shadow:0 5px 18px #0003;cursor:pointer}.at #at-find{background:#fff;color:#2b322a}
+  .at-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:14px 0}.at-grid button{min-height:56px;background:#eef1ea!important;color:#2b322a!important;white-space:normal}
+  .at-drafts{position:sticky;top:0;z-index:19;margin:0;display:flex;align-items:center;justify-content:center;gap:14px;background:#f7ecd0;color:#4f3906;padding:8px 14px;font-size:15px}.at-drafts[hidden]{display:none}.at-drafts button{min-height:44px;padding:0 14px;border:0;border-radius:8px;background:#664a0c;color:#fff;font:600 15px Jost,system-ui,sans-serif}
+  @media(max-width:760px){.at{right:13px;bottom:calc(68px + env(safe-area-inset-bottom))}.at-drafts{top:auto;position:fixed;inset:auto 0 calc(56px + env(safe-area-inset-bottom));z-index:29}body:has(.at-drafts:not([hidden])) .at{bottom:calc(130px + env(safe-area-inset-bottom))}.cms main{padding-bottom:calc(150px + env(safe-area-inset-bottom))!important}}
+  @media print{.at,.at-drafts,.tabbar{display:none!important}}
+</style>
