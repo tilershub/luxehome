@@ -4,14 +4,14 @@
    engines resolve "BathSpace", "LUXEhome" and "LUXEhome (Pvt) Ltd"
    to the same company.
    ============================================================ */
-import { PROJECT_INITIATION, SITE_URL, WHATSAPP_NUMBER } from './luxe-config';
+import { PROJECT_INITIATION, SITE_URL, WHATSAPP_NUMBER, YOUTUBE_URL } from './luxe-config';
 
 export const ORG_ID = `${SITE_URL}/#business`;
 export const WEBSITE_ID = `${SITE_URL}/#website`;
 
 /** Add public profile URLs here (Facebook, Instagram, YouTube, TikTok,
     Google Business Profile). They strengthen entity matching in AI answers. */
-export const SAME_AS: string[] = [];
+export const SAME_AS: string[] = [YOUTUBE_URL];
 
 export const businessSchema = {
   '@type': 'HomeAndConstructionBusiness',

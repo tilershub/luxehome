@@ -3,6 +3,7 @@
    ============================================================ */
 
 /** The one place the WhatsApp number lives. */
+export const YOUTUBE_URL = 'https://www.youtube.com/@BathSpace';
 export const WHATSAPP_NUMBER = '94774503744';
 
 /** GA4 properties tagged on every public page through LuxeLayout. Each entry

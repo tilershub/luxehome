@@ -1,3 +1,4 @@
+import { shareImage } from './photo-sizes.mjs';
 import type { JournalPost } from './luxe-blog';
 
 // Source-managed editorial guides. Published CMS entries with matching slugs take precedence.
@@ -60,8 +61,19 @@ const guides = [
 ]
 ] as const;
 
+// Photographs of our own finished bathrooms.
+const archive = (id: string) => `/archive/media/${id}.webp`;
+const COVERS: Record<string, string> = {
+  'bathroom-renovation-guide-sri-lanka': archive('3060a9fec4a2111bec41cde22aced941acb7fd0f022023353266d6cfb20458ab'),
+  'bathroom-renovation-process': archive('53b07f1d583bcebb8b79f7c677451523aa3abb9a92271b7b6e127afba7d160ac'),
+  'bathroom-waterproofing': archive('f7083a8971b29df311b899e9dd8298daa34056399d15ac619f62fb2ed219a811'),
+  'bathroom-design-sri-lanka': archive('96ec607be2488ae62da9399a47d3d302127c17490e310d7956c10fc2ecc26a5f'),
+  'what-is-included-in-1-5-million-bathroom-renovation': archive('d29db39d0468de7ad8f478221275448e6b8c260b0daa7d55734ad4dbceaafd2a'),
+  'bathroom-plumbing': archive('aac68334ffa777436ccbe7ea88f4fb1dfc09dcfebc91240c12eed027c7408aa2'),
+};
+
 export const editorialPosts: JournalPost[] = guides.map(([slug,title,category,meta_title,meta_description,content]) => ({
   id: 'editorial-' + slug, slug, title, category, meta_title, meta_description, content,
   author: 'BathSpace Editorial Team', reading_time: null, pub_date: '2026-12-15', updated_at: '2026-12-15',
-  cover_image: null, og_image: null, excerpt: meta_description, include_in_sitemap: true,
+  cover_image: COVERS[slug] ?? null, og_image: shareImage(COVERS[slug]) ?? null, excerpt: meta_description, include_in_sitemap: true,
 }));

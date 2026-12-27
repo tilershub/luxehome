@@ -1,4 +1,52 @@
 ---
+/* The page for social media profiles: one screen, one tap to each thing a
+   visitor from a video or post came for. Campaign tags carry through. */
 export const prerender = false;
-return Astro.redirect('/book-site-inspection', 301);
+import LuxeLayout from '../layouts/LuxeLayout.astro';
+import { getProjectsForMarketing } from '../lib/luxe';
+import { photoSizes, projectCover, shareImage } from '../lib/photo-sizes.mjs';
+import { YOUTUBE_URL, waLink } from '../lib/luxe-config';
+
+const projects = (await getProjectsForMarketing()).filter((p) => p.published && projectCover(p));
+const finished = projects.filter((p) => p.project_status === 'completed');
+const current = projects.find((p) => p.project_status === 'in_progress');
+const lead = finished.find((p) => p.videos.length) ?? finished[0];
+const cards = [lead, current, ...finished.filter((p) => p !== lead)].filter((p): p is NonNullable<typeof p> => Boolean(p)).slice(0, 4);
 ---
+<LuxeLayout bare noindex title="BathSpace by LUXEhome: bathrooms, videos and prices" description="See our finished bathrooms and videos, what a renovation costs in Sri Lanka, and chat with us free on WhatsApp." ogImage={shareImage(finished[0] && projectCover(finished[0]))}>
+  <div class="st">
+    <a href="/" class="lx-wordmark" aria-label="BathSpace by LUXEhome, home page"><strong>Bath</strong><em>Space</em><small>by LUXEhome</small></a>
+    <h1>Complete bathroom renovation in Sri Lanka.</h1>
+    <p>One team for design, plumbing, waterproofing, tiling and handover.</p>
+    <nav aria-label="Start here">
+      <a class="st-main" data-contact-placement="start_page" href={waLink('Hi BathSpace, I saw your work on social media. I would like to discuss my bathroom. My property is in: ')} target="_blank" rel="noopener noreferrer">Chat free on WhatsApp</a>
+      <a href="/projects">See finished bathrooms</a>
+      <a href="/pricing-guide">What does it cost?<small>Average LKR 1.5 million per bathroom</small></a>
+      <a href="/book-site-inspection">Request a site visit<small>LKR 10,000: measurements, layout and quotation</small></a>
+      <a href="/overseas-bathroom-renovation">I live overseas</a>
+    </nav>
+    {cards.length > 0 && <h2>Our projects</h2>}
+    <div class="st-cards">
+      {cards.map((p) => <a href={p.videos.length ? `/projects/${p.slug}#videos` : `/projects/${p.slug}`}>
+        <img src={photoSizes(projectCover(p))!.small} alt="" width="480" height="480" loading="lazy" decoding="async" />
+        <strong>{p.location ?? p.title}</strong><span>{p.project_status === 'in_progress' ? 'On site now' : p.videos.length ? 'Watch the videos' : 'Finished'}</span>
+      </a>)}
+    </div>
+    <p class="st-foot"><a class="lx-link" href="/">luxehome.lk</a> · <a class="lx-link" href={YOUTUBE_URL} target="_blank" rel="noopener noreferrer">YouTube</a> · <a class="lx-link" href="tel:+94774503744">077 450 3744</a></p>
+  </div>
+</LuxeLayout>
+<style>
+  .st { width: min(480px, calc(100% - 36px)); margin: auto; padding: 1.6rem 0 2.5rem; text-align: center; }
+  .st h1 { margin: 1.1rem 0 .4rem; font-size: 1.9rem; }
+  .st h2 { margin: 1.8rem 0 .8rem; font-size: 1.4rem; }
+  .st nav { display: grid; gap: .6rem; margin-top: 1.2rem; }
+  .st nav a { display: grid; place-content: center; min-height: 52px; padding: .5rem 1rem; border: 1px solid var(--sage); border-radius: 10px; background: #fff; color: var(--ink); font-weight: 500; line-height: 1.35; text-decoration: none; }
+  .st nav small { font-size: .82rem; font-weight: 400; color: color-mix(in srgb, var(--ink) 72%, transparent); }
+  .st nav .st-main { background: #334b39; border-color: #334b39; color: #fff; font-weight: 600; }
+  .st-cards { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; text-align: left; }
+  .st-cards a { color: var(--ink); text-decoration: none; line-height: 1.4; }
+  .st-cards img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 8px; margin-bottom: .4rem; }
+  .st-cards strong, .st-cards span { display: block; }
+  .st-cards span { font-size: .85rem; color: var(--sage-deep); }
+  .st-foot { margin-top: 1.8rem; font-size: .92rem; }
+</style>

@@ -5,6 +5,7 @@ import LuxeLayout from '../../layouts/LuxeLayout.astro';
 import VideoCard from './VideoCard.astro';
 import { type ProjectFull, type ProjectGalleryImage, type ProjectVideo } from '../../lib/luxe';
 import { PROJECT_INITIATION, imageUrl, absoluteUrl, waLink } from '../../lib/luxe-config';
+import { photoSizes, projectCover, shareImage } from '../../lib/photo-sizes.mjs';
 import { breadcrumbSchema, jsonLd } from '../../lib/seo';
 import { TEST_NAMES, TEST_STATUS, plainDate, layoutPlan } from '../../lib/project-presentation.mjs';
 
@@ -18,7 +19,7 @@ const known = new Map(project.gallery.map((photo) => [photo.image_url, photo]));
 const photo = (url: string): Photo => known.get(url) ?? { image_url: url, caption: null, stage: null, taken_on: null, bathroom_label: null, variants: {}, width: null, height: null };
 const unique = (urls: Array<string | null | undefined>) => [...new Set(urls.filter((u): u is string => Boolean(u)))];
 const ofKind = (...kinds: string[]) => project.gallery.filter((p) => kinds.includes(p.kind)).map((p) => p.image_url);
-const srcset = (p: Photo) => p.variants?.small ? [[p.variants.small, 480], [p.variants.medium, 960], [p.variants.large ?? p.image_url, 1600]].filter(([u]) => u).map(([u, w]) => `${u} ${w}w`).join(', ') : undefined;
+const srcset = (p: Photo) => p.variants?.small ? [[p.variants.small, 480], [p.variants.medium, 960], [p.variants.large ?? p.image_url, 1600]].filter(([u]) => u).map(([u, w]) => `${u} ${w}w`).join(', ') : photoSizes(p.image_url)?.srcset;
 const caption = (p: Photo) => [p.caption, p.bathroom_label, plainDate(p.taken_on)].filter(Boolean).join(' · ');
 
 const beforePhotos = unique([project.before_image_url, ...(project.before_image_urls ?? []), ...ofKind('before', 'existing')]);
@@ -218,10 +219,10 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
 ---
 
 <LuxeLayout
-  title={`${project.title} — BathSpace Project Story | LUXEhome`}
+  title={`${project.title} | BathSpace by LUXEhome`}
   description={description}
   noindex={project.slug.startsWith('test-')}
-  ogImage={project.after_image_url || undefined}
+  ogImage={shareImage(projectCover(project))}
   ogImageAlt={`${project.title} — ${ongoing ? 'work in progress' : 'completed BathSpace bathroom'}${where}`}
 >
   <Fragment slot="head">

@@ -5,9 +5,10 @@
 export const prerender = true;
 
 import { marked } from 'marked';
+import { photoSizes } from '../../lib/photo-sizes.mjs';
 import LuxeLayout from '../../layouts/LuxeLayout.astro';
 import { getPublishedPost, getPublishedPosts, readingTime, excerptOf, formatPostDate, faqItemsOf } from '../../lib/luxe-blog';
-import { PROJECT_INITIATION, imageUrl } from '../../lib/luxe-config';
+import { PROJECT_INITIATION } from '../../lib/luxe-config';
 import { breadcrumbSchema, faqSchema, ORG_ID } from '../../lib/seo';
 
 export async function getStaticPaths(){return (await getPublishedPosts()).map(p=>({params:{slug:p.slug}}));}
@@ -71,7 +72,7 @@ const faqLd = faqItems.length ? JSON.stringify({ '@context': 'https://schema.org
 
     {post.cover_image && (
       <figure class="post-cover">
-        <img src={imageUrl(post.cover_image, 1400, 800)} alt="" width="1400" height="800" fetchpriority="high" />
+        <img src={photoSizes(post.cover_image)?.medium} srcset={photoSizes(post.cover_image)?.srcset} sizes="(max-width: 760px) 100vw, 1400px" alt="" width="1400" height="800" fetchpriority="high" />
       </figure>
     )}
 
@@ -101,7 +102,7 @@ const faqLd = faqItems.length ? JSON.stringify({ '@context': 'https://schema.org
           <a class="post-related-card lxr" href={`/blog/${item.slug}`}>
             <div class="post-related-art">
               {item.cover_image
-                ? <img src={imageUrl(item.cover_image, 600, 400)} alt="" loading="lazy" width="600" height="400" />
+                ? <img src={photoSizes(item.cover_image)?.medium} alt="" loading="lazy" width="600" height="400" />
                 : <span aria-hidden="true">{item.category ?? 'Journal'}</span>}
             </div>
             <div class="post-related-body">

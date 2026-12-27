@@ -33,7 +33,13 @@ Reference: https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-a
 
 ## Publishing
 
-Nothing becomes public by itself. ChatGPT shows the exact text or photo, the founder says yes, `publish_to_website` runs, then `verify_publication` reads the live page. No deploy is needed. Project pages are always current; the homepage and other marketing pages follow within 60 seconds. A removed photo can remain in caches for up to five minutes.
+Nothing becomes public by itself. ChatGPT shows the exact text or photo, the founder says yes, `publish_to_website` runs, then `verify_publication` reads the live page. No deploy is needed. Every page, project pages included, follows within 60 seconds (`verify_publication` always reads the live record). A removed photo can remain in caches for up to five minutes.
+
+## Links for social media
+
+Put `https://luxehome.lk/start` in the YouTube, Facebook, Instagram and TikTok profiles. It offers WhatsApp, finished bathrooms, prices and a site visit on one phone screen, and its project pictures come from the live records. To see in reports which channel sent a visitor, add for example `?utm_source=youtube&utm_medium=social`. For one project's video or post, link to that project page: add `#videos` or `#photos` to open that tab. The YouTube channel address is `YOUTUBE_URL` in `src/lib/luxe-config.ts`; other profiles go in `SAME_AS` in `src/lib/seo.ts`.
+
+A project without a finished photo uses its newest published site photo as its cover. After adding files to `public/archive/media`, run `python3 scripts/make-photo-sizes.py`.
 
 ## Rules enforced in the database
 

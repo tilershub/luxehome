@@ -213,16 +213,22 @@ export async function getProjectBySlug(slug:string):Promise<ProjectFull|null>{
  const p=(await readProjects(slug))[0];
  return p ? {...p,duration_label:p.duration_label==='Complete bathroom renovation'?null:p.duration_label} : null;
 }
-/** For marketing pages: up to 60 seconds old, and empty rather than an error
-    when the database is unavailable, so the page itself still loads. */
+/** Up to 60 seconds old, so a visitor does not wait for the database on every
+    page. Never stores a missing record. `fresh` skips the copy: publishing
+    checks ask for it (?verify=) and must see the live record. */
+async function shortCache<T>(name:string,read:()=>Promise<T>,fresh=false):Promise<T>{
+ const cache=(globalThis as any).caches?.default, key='https://luxehome.lk/__cache/'+name;
+ if(!fresh) { const hit=await cache?.match(key).catch(()=>null); if(hit) return await hit.json(); }
+ const value=await read();
+ if(value) await cache?.put(key,new Response(JSON.stringify(value),{headers:{'cache-control':'max-age=60','content-type':'application/json'}})).catch(()=>{});
+ return value;
+}
+export const getProjectsFast=(fresh=false):Promise<ProjectFull[]>=>shortCache('projects-v2',getProjects,fresh);
+export const getProjectFast=(slug:string,fresh=false):Promise<ProjectFull|null>=>shortCache('project-v2/'+encodeURIComponent(slug),()=>getProjectBySlug(slug),fresh);
+/** For marketing pages: empty rather than an error when the database is
+    unavailable, so the page itself still loads. */
 export async function getProjectsForMarketing():Promise<ProjectFull[]>{
- const cache=(globalThis as any).caches?.default, key='https://luxehome.lk/__cache/projects-v1';
- try {
-  const hit=await cache?.match(key); if(hit) return await hit.json();
-  const rows=await getProjects();
-  await cache?.put(key,new Response(JSON.stringify(rows),{headers:{'cache-control':'max-age=60','content-type':'application/json'}}));
-  return rows;
- } catch { return []; }
+ try { return await getProjectsFast(); } catch { return []; }
 }
 export interface ShopFixture {
   id: string;

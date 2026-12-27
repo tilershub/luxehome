@@ -1,5 +1,6 @@
 ---
 export const prerender = true;
+import { shareImage } from '../../lib/photo-sizes.mjs';
 import LuxeLayout from '../../layouts/LuxeLayout.astro';
 import {getShopFixtureBySlug,getShopFixtures} from '../../lib/luxe';
 import ProductProjects from '../../components/luxe/ProductProjects.astro';
@@ -22,7 +23,7 @@ const itemData={
 ---
 <LuxeLayout title={`${product.item_name} | BathSpace Shop`}
  description={product.description||product.specification||`Enquire about ${product.item_name} from BathSpace by LUXEhome — check specifications and current prices.`}
- ogImage={product.image_url}>
+ ogImage={shareImage(product.image_url)}>
  <Fragment slot="head">
   <script type="application/ld+json" is:inline set:html={JSON.stringify({
     '@context':'https://schema.org',

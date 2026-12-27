@@ -14,6 +14,9 @@
     // Requests that match a file are served from ./dist; everything else
     // falls through to the Worker, which renders the page.
     "binding": "ASSETS",
+    // Every link, canonical and sitemap entry is written without a trailing
+    // slash; without this each click on a prerendered page is redirected.
+    "html_handling": "drop-trailing-slash",
     "not_found_handling": "none",
     "run_worker_first": false
   }

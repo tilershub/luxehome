@@ -68,3 +68,6 @@
 # Duplicate pricing URL (was redirecting to the homepage)
 /pricing /pricing-guide 301
 /pricing/ /pricing-guide 301
+
+# Reached only by typing the address
+/thank-you /book-site-inspection 302

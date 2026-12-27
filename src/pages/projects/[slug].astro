@@ -3,11 +3,11 @@ export const prerender = false;
 Astro.response.headers.set('Cache-Control', 'no-store');
 import LuxeLayout from '../../layouts/LuxeLayout.astro';
 import ProjectStory from '../../components/luxe/ProjectStory.astro';
-import { getProjectBySlug, type ProjectFull } from '../../lib/luxe';
+import { getProjectFast, type ProjectFull } from '../../lib/luxe';
 import { waLink } from '../../lib/luxe-config';
 
 let project: ProjectFull | null = null, unavailable = false;
-try { project = await getProjectBySlug(Astro.params.slug!); } catch { unavailable = true; }
+try { project = await getProjectFast(Astro.params.slug!, Astro.url.searchParams.has('verify')); } catch { unavailable = true; }
 if (!project && !unavailable) return new Response(null, { status: 404 });
 if (unavailable) { Astro.response.status = 503; Astro.response.headers.set('Retry-After', '60'); }
 ---

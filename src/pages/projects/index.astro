@@ -3,11 +3,12 @@ export const prerender = false;
 Astro.response.headers.set('Cache-Control', 'no-store');
 import LuxeLayout from '../../layouts/LuxeLayout.astro';
 import ProjectCard from '../../components/luxe/ProjectCard.astro';
-import { getProjects, type LuxeProject } from '../../lib/luxe';
-import { waLink, imageUrl } from '../../lib/luxe-config';
+import { getProjectsFast, type LuxeProject } from '../../lib/luxe';
+import { waLink } from '../../lib/luxe-config';
+import { shareImage } from '../../lib/photo-sizes.mjs';
 
 let projects: LuxeProject[] = [], unavailable = false;
-try { projects = await getProjects(); } catch { unavailable = true; Astro.response.status = 503; Astro.response.headers.set('Retry-After', '60'); }
+try { projects = await getProjectsFast(Astro.url.searchParams.has('verify')); } catch { unavailable = true; Astro.response.status = 503; Astro.response.headers.set('Retry-After', '60'); }
 const portfolioOrder = [
   'nawala-complete-bathroom-renovation',
   'avissawella-bathroom-renovation',
@@ -32,7 +33,7 @@ const photoCover = completed.find((project) => project.after_image_url)?.after_i
 
 <LuxeLayout
   title="Bathroom Renovation Projects — BathSpace by LUXEhome"
-  ogImage={photoCover ? imageUrl(photoCover, 1200) : undefined}
+  ogImage={photoCover ? shareImage(photoCover) : undefined}
   ogImageAlt="Real BathSpace completed bathroom renovations in Sri Lanka"
   description="Explore real completed BathSpace bathroom renovations and construction projects currently underway, clearly identified by stage, scope and investment."
 >

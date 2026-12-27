@@ -6,7 +6,7 @@ export const prerender = false;
 import LuxeLayout from '../layouts/LuxeLayout.astro';
 import { getProjectsForMarketing } from '../lib/luxe';
 import { getPublishedPosts } from '../lib/luxe-blog';
-import { imageUrl } from '../lib/luxe-config';
+import { photoSizes } from "../lib/photo-sizes.mjs";
 import { breadcrumbSchema, faqSchema } from '../lib/seo';
 
 const [projects, posts] = await Promise.all([getProjectsForMarketing(), getPublishedPosts()]);
@@ -90,7 +90,7 @@ const faqLd = JSON.stringify({ '@context': 'https://schema.org', ...faqSchema(fa
           <div class="bd-cards">
             {realBathrooms.map((p) => (
               <a class="bd-card bd-card-link" href={`/projects/${p.slug}`}>
-                <img src={imageUrl(p.after_image_url, 800, 600)} alt={`${p.title}${p.location ? `, ${p.location}` : ''} — finished bathroom`} loading="lazy" decoding="async" width="800" height="600" />
+                <img src={photoSizes(p.after_image_url)!.medium} srcset={photoSizes(p.after_image_url)!.srcset} sizes="(max-width: 700px) 92vw, 380px" alt={`${p.title}${p.location ? `, ${p.location}` : ''} — finished bathroom`} loading="lazy" decoding="async" width="800" height="600" />
                 <div><h3>{p.title}</h3>{p.location && <p>{p.location}</p>}</div>
               </a>
             ))}

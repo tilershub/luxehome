@@ -11,8 +11,8 @@ const statusName = (s: string) => s === 'in_stock' ? 'In stock' : s === 'made_to
 ---
 
 <LuxeLayout
-  title="Bathroom Fixtures, Mirrors, Vanities & Materials | BathSpace Shop"
-  description="Explore BathSpace's selected bathroom fixtures, taps, showers, mirrors, vanities, lighting and finishing materials. View current selections and request confirmed availability and delivery."
+  title="Bathroom Fixtures & Materials | BathSpace Shop"
+  description="Selected taps, showers, mirrors, vanities and finishing materials for Sri Lankan bathrooms. We confirm stock, price and delivery on WhatsApp."
 >
   <section class="bs-shop-hero">
     <p class="lx-eyebrow">BathSpace by LUXEhome · Product selections</p>
@@ -34,7 +34,7 @@ const statusName = (s: string) => s === 'in_stock' ? 'In stock' : s === 'made_to
     </div>
     {products.length > 0 ? (
       <>
-        <div class="bs-shop-controls" role="search" aria-label="Find bathroom products">
+        <div class="bs-shop-controls" hidden={products.length < 6} role="search" aria-label="Find bathroom products">
           <label class="bs-shop-control">Search products
             <input id="bs-shop-search" type="search" placeholder="Search showers, vanities, tile sizes or brands" autocomplete="off" />
           </label>
@@ -53,7 +53,7 @@ const statusName = (s: string) => s === 'in_stock' ? 'In stock' : s === 'made_to
             </select>
           </label>
         </div>
-        <p class="bs-shop-results" id="bs-shop-results" role="status" aria-live="polite">{products.length} products</p>
+        <p class="bs-shop-results" id="bs-shop-results" hidden={products.length < 6} role="status" aria-live="polite">{products.length} products</p>
         <p class="bs-shop-no-results" id="bs-shop-no-results" hidden>No products match your search. Try another brand or category.</p>
         <div class="bs-shop-grid" id="bs-shop-grid">
           {products.map((product) => (

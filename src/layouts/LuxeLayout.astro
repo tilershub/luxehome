@@ -2,7 +2,7 @@
 /* BathSpace by LUXEhome public layout — project-led bathroom brand system:
    cream/sage/gold palette · Cormorant Garamond + Jost + Noto Sans Sinhala.
    Keeps the site's Meta Pixel, Contact-event tracking, and SEO plumbing. */
-import { WHATSAPP_NUMBER, GA_MEASUREMENT_IDS, absoluteUrl } from '../lib/luxe-config';
+import { WHATSAPP_NUMBER, YOUTUBE_URL, GA_MEASUREMENT_IDS, absoluteUrl } from '../lib/luxe-config';
 import { businessSchema, websiteSchema, jsonLd } from '../lib/seo';
 
 interface Props {
@@ -186,7 +186,7 @@ Astro.response.headers.set(
       })(window, document);
     </script>
     <noscript>
-      <img height="1" width="1" style="display:none"
+      <img height="1" width="1" alt="" style="display:none"
         src="https://www.facebook.com/tr?id=1904211696933513&ev=PageView&noscript=1" />
     </noscript>
 
@@ -263,8 +263,8 @@ Astro.response.headers.set(
         <a href="/pricing-guide">Pricing</a>
         <a href="/blog">Journal</a>
         <a href="/shop">Shop bathroom products</a>
-        <a href="/cart">Your basket</a>
         <a href="/about">About</a>
+        <a href="/contact">Contact</a>
         <a href="/book-site-inspection" class="lx-mobile-start">Request a site visit</a>
         <a
           href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('Hi BathSpace! I would like to talk about a bathroom project.')}`}
@@ -283,26 +283,33 @@ Astro.response.headers.set(
           <a href="/" class="lx-wordmark lx-wordmark--footer"><strong>Bath</strong><em>Space</em><small>by LUXEhome</small></a>
           <p class="lx-footer-tag">Premium bathroom renovation specialists · Sri Lanka<br />BathSpace is the bathroom brand of LUXEhome (Pvt) Ltd.</p>
           <div class="lx-footer-links">
-            <a href="/projects">Projects</a>
-            <a href="/bathroom-designs">Bathroom designs</a>
-            <a href="/overseas-bathroom-renovation">For overseas homeowners</a>
-            <a href="/blog">Journal</a>
-            <a href="/how-it-works">How it works</a>
-            <a href="/how-we-build">How we build</a>
-            <a href="/materials-brands">Materials</a>
-            <a href="/shop">Shop fixtures</a>
-            <a href="/cart">Basket</a>
-            <a href="/pricing-guide">Pricing</a>
-            <a href="/team">Team</a>
-            <a href="/faq">FAQ</a>
-            <a href="/about">About</a>
-            <a href="/contact">Contact</a>
-            <a href="/book-site-inspection">Request a site visit</a>
-          </div>
-          <div class="lx-footer-contact">
-            <a href={`https://wa.me/${WHATSAPP_NUMBER}`} target="_blank" rel="noopener noreferrer">077 450 3744</a>
-            <span>·</span>
-            <span>luxehome.lk</span>
+            <nav aria-label="See our work"><strong>See our work</strong>
+              <a href="/projects">Projects</a>
+              <a href="/bathroom-designs">Bathroom designs</a>
+              <a href={YOUTUBE_URL} target="_blank" rel="noopener noreferrer">Videos on YouTube</a>
+              <a href="/blog">Journal</a>
+            </nav>
+            <nav aria-label="Plan your bathroom"><strong>Plan your bathroom</strong>
+              <a href="/pricing-guide">Pricing</a>
+              <a href="/how-it-works">How it works</a>
+              <a href="/how-we-build">How we build</a>
+              <a href="/materials-brands">Materials</a>
+              <a href="/faq">FAQ</a>
+            </nav>
+            <nav aria-label="Company"><strong>BathSpace</strong>
+              <a href="/about">About</a>
+              <a href="/team">Team</a>
+              <a href="/overseas-bathroom-renovation">Living overseas</a>
+              <a href="/bathroom-renovation-gampaha">Gampaha</a>
+              <a href="/shop">Shop fixtures</a>
+            </nav>
+            <nav aria-label="Talk to us"><strong>Talk to us</strong>
+              <a href={`https://wa.me/${WHATSAPP_NUMBER}`} data-contact-placement="footer" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+              <a href={`tel:+${WHATSAPP_NUMBER}`}>077 450 3744</a>
+              <a href="/book-site-inspection">Request a site visit</a>
+              <a href="/contact">Contact</a>
+              <span>Mon–Sat, 8 am–6 pm</span>
+            </nav>
           </div>
           <div class="lx-footer-legal">
             <a href="/terms">Terms</a>
@@ -380,7 +387,7 @@ Astro.response.headers.set(
           entries.forEach(function (en) {
             if (en.isIntersecting) { en.target.classList.add('lxr-in'); io.unobserve(en.target); }
           });
-        }, { threshold: 0.08 });
+        }, { rootMargin: '0px 0px 400px 0px' });
         els.forEach(function (el) {
           var r = el.getBoundingClientRect();
           if (r.top < window.innerHeight) el.classList.add('lxr-in');
@@ -456,6 +463,9 @@ Astro.response.headers.set(
   :where(html.luxe) *,
   :where(html.luxe) *::before,
   :where(html.luxe) *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  /* No link is ever left in the browser's default blue. */
+  :where(html.luxe) a { color: var(--sage-deep); text-underline-offset: 4px; }
 
   .luxe-body {
     background: var(--cream);
@@ -609,14 +619,11 @@ Astro.response.headers.set(
   .lx-wordmark--footer em { color: var(--gold-soft); }
   .lx-wordmark--footer small { color: color-mix(in srgb, var(--cream) 70%, transparent); }
   .lx-footer-tag { font-size: .95rem; color: color-mix(in srgb, var(--cream) 82%, transparent); }
-  .lx-footer-links { display: flex; gap: 1.4rem; flex-wrap: wrap; }
-  .lx-footer-links a {
-    font-size: .86rem; letter-spacing: .07em; text-transform: uppercase;
-    color: color-mix(in srgb, var(--cream) 88%, transparent); text-decoration: none;
-  }
-  .lx-footer-links a:hover { color: var(--gold-soft); }
-  .lx-footer-contact { font-size: .95rem; display: flex; gap: .6rem; color: color-mix(in srgb, var(--cream) 80%, transparent); }
-  .lx-footer-contact a { color: var(--gold-soft); text-decoration: none; }
+  .lx-footer-links { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.6rem; }
+  .lx-footer-links nav { display: flex; flex-direction: column; align-items: flex-start; font-size: .95rem; }
+  .lx-footer-links strong { margin-bottom: .35rem; font-size: .8rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--gold-soft); }
+  .lx-footer-links a, .lx-footer-links span { padding: .3rem 0; color: color-mix(in srgb, var(--cream) 88%, transparent); text-decoration: none; }
+  .lx-footer-links a:hover { color: var(--gold-soft); text-decoration: underline; }
   .lx-footer-legal { display: flex; gap: 1rem; flex-wrap: wrap; padding-top: .7rem; border-top: 1px solid color-mix(in srgb, var(--cream) 15%, transparent); }
   .lx-footer-legal a { color: color-mix(in srgb, var(--cream) 76%, transparent); font-size: .82rem; text-decoration: none; }
 
@@ -637,13 +644,12 @@ Astro.response.headers.set(
     background: var(--sage-deep);
     color: var(--cream);
     font-family: var(--lx-sans);
-    font-size: .9rem;
+    font-size: 1rem;
     font-weight: 500;
-    letter-spacing: .08em;
-    text-transform: uppercase;
+    letter-spacing: .01em;
     padding: .9rem 1.8rem;
     min-height: 48px;
-    border-radius: 2px;
+    border-radius: 6px;
     text-decoration: none;
     border: none;
     cursor: pointer;
@@ -656,14 +662,13 @@ Astro.response.headers.set(
     justify-content: center;
     background: transparent;
     color: var(--ink);
-    font-size: .9rem;
+    font-size: 1rem;
     font-weight: 500;
-    letter-spacing: .06em;
-    text-transform: uppercase;
+    letter-spacing: .01em;
     padding: .9rem 1.8rem;
     min-height: 48px;
     border: 1px solid var(--sage);
-    border-radius: 2px;
+    border-radius: 6px;
     text-decoration: none;
     transition: border-color .2s, color .2s;
   }
@@ -679,13 +684,9 @@ Astro.response.headers.set(
     .lx-mobile-menu {
       padding-bottom: calc(1rem + env(safe-area-inset-bottom));
     }
-    .lx-footer { padding-top: 3rem; padding-bottom: calc(3rem + env(safe-area-inset-bottom)); }
-    .lx-footer-links { gap: .25rem 1rem; }
-    .lx-footer-links a {
-      display: inline-flex;
-      align-items: center;
-      min-height: 42px;
-    }
+    .lx-footer { padding-top: 3rem; padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+    .lx-footer-links { grid-template-columns: 1fr 1fr; gap: 1.6rem 1rem; }
+    .lx-footer-links a { display: inline-flex; align-items: center; min-height: 40px; padding: 0; }
     .lx-btn-wa,
     .lx-btn-ghost {
       min-height: 50px;
@@ -699,8 +700,9 @@ Astro.response.headers.set(
   }
 
   /* ── Scroll reveal ── */
-  html.js .lxr { opacity: 0; transform: translateY(20px); transition: opacity .6s ease, transform .6s ease; }
-  html.js .lxr.lxr-in { opacity: 1; transform: none; }
+  /* Movement only: text must never wait for a script to become visible. */
+  html.js .lxr { transform: translateY(14px); transition: transform .6s ease; }
+  html.js .lxr.lxr-in { transform: none; }
 
   @media (prefers-reduced-motion: reduce) {
     html.luxe { scroll-behavior: auto; }
@@ -709,5 +711,9 @@ Astro.response.headers.set(
 
   .lx-quick-contact { position:fixed; bottom:calc(14px + env(safe-area-inset-bottom,0px)); right:16px; z-index:40; display:inline-flex; align-items:center; gap:7px; min-height:46px; padding:11px 15px; border-radius:28px; background:#334b39; color:white!important; text-decoration:none; font:600 .85rem var(--lx-sans); box-shadow:0 4px 18px #20342633; }
   .lx-quick-contact:focus-visible { outline:3px solid var(--gold); outline-offset:3px; }
-  @media(max-width:760px) { .luxe-body:has(.lx-quick-contact) { padding-bottom:calc(64px + env(safe-area-inset-bottom,0px)); } }
+  /* On phones the label would sit on top of text and prices: icon only. */
+  @media(max-width:760px) { .lx-quick-contact { width:52px; height:52px; padding:0; justify-content:center; border-radius:50%; } .lx-quick-contact span { display:none; } .lx-quick-contact svg { width:25px; height:25px; } }
+  .luxe [hidden] { display: none !important; }
+  .lx-link { color: var(--sage-deep); font-weight: 600; text-underline-offset: 4px; }
+  .lx-link:hover { color: var(--ink); }
 </style>
