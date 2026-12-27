@@ -133,7 +133,7 @@ declare start date := (business_os.policy('start_date')#>>'{}')::date; d date; s
   else
     if o.splits is not null then
       if (select sum((s->>'amount')::numeric) from jsonb_array_elements(o.splits) s)<>o.amount then perform business_os.fail('The parts do not add up to the amount.'); end if;
-      select jsonb_agg(jsonb_build_object('c',s->>'code','d',(s->>'amount')::numeric,'p',case when s->>'code'>='4000' then o.project_id end,'w',o.counterparty)) into side from jsonb_array_elements(o.splits) s;
+      select jsonb_agg(jsonb_build_object('c',s->>'code','d',(s->>'amount')::numeric,'p',case when s->>'code'>='4000' then coalesce(s->>'project_id',o.project_id) end,'w',o.counterparty)) into side from jsonb_array_elements(o.splits) s;
     else side := jsonb_build_array(jsonb_build_object('c',case when o.opening then '3000' else coalesce(o.cost_code,business_os.cost_account(coalesce(o.description,''),o.project_id is not null)) end,'d',o.amount,'p',case when not o.opening then o.project_id end,'w',o.counterparty)); end if;
     lines := side||jsonb_build_array(jsonb_build_object('c',coalesce(o.ledger_code,'2000'),'k',o.amount,'w',o.counterparty)); end if;
   perform business_os.post(d,o.description,'obligations',o.id,case when o.opening then 'opening' else 'normal' end,lines,'system'); end $$;
