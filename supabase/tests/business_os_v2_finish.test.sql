@@ -1,0 +1,35 @@
+-- Runs in a transaction that is always rolled back; no real records are touched.
+begin;
+create function pg_temp.ok(c boolean,m text) returns void language plpgsql as $$ begin if c is not true then raise exception 'FAILED: %',m; end if; raise notice 'ok - %',m; end $$;
+create function pg_temp.fails(s text,m text) returns void language plpgsql as $$ begin begin execute s; exception when others then raise notice 'ok - %',m; return; end; raise exception 'FAILED: % (was allowed)',m; end $$;
+do $$ declare c jsonb; p text; t jsonb; r jsonb; n int; m business_os.media; rows jsonb; x text := 'test@example.test'; begin
+  c := public.bos_call('save_customer','{"name":"TEST finish customer","phone":"0790000001"}',x);
+  p := public.bos_call('save_project',jsonb_build_object('name','TEST finish project','customer_id',c->'customer'->>'id','manager','Test manager'),x)->'project'->>'id';
+  perform pg_temp.ok((select manager from business_os.projects where id=p)='Test manager','a project has a manager');
+  t := public.bos_call('record_transaction',jsonb_build_object('kind','client_receipt','amount',200000,'project_id',p,'counterparty','TEST finish customer','account','bank'),x);
+  perform pg_temp.fails(format($q$select public.bos_call('change_allocation','{"transaction_id":"%s","project":100000,"operational":100000,"reason":"x"}','t')$q$,t->'transaction'->>'id'),'a different split needs approval');
+  perform pg_temp.fails(format($q$select public.bos_call('change_allocation','{"transaction_id":"%s","project":100000,"founder_approved":true,"reason":"x"}','t')$q$,t->'transaction'->>'id'),'the split must add up to the receipt');
+  r := public.bos_call('change_allocation',jsonb_build_object('transaction_id',t->'transaction'->>'id','project',150000,'operational',50000,'founder_approved',true,'reason','Test'),x);
+  perform pg_temp.ok((select sum(planned_amount) from business_os.allocations where transaction_id=t->'transaction'->>'id' and not voided)=200000,'the new plan equals the receipt');
+  perform pg_temp.ok(exists (select 1 from business_os.audit_log where action='allocation_exception' and entity_id=t->'transaction'->>'id'),'the exception is in the audit log');
+  rows := '[{"row_ref":"1","kind":"payment","amount":123.45,"occurred_on":"2026-12-21","counterparty":"TEST import shop","category":"Tools","account":"wallet","confirmed":true},{"row_ref":"2","kind":"payment","amount":5,"counterparty":"No date"},{"row_ref":"3","kind":"payment","amount":5,"occurred_on":"2026-12-01","counterparty":"Too early"}]';
+  select count(*) into n from business_os.transactions;
+  r := public.bos_call('import_transactions',jsonb_build_object('source','TEST chat','rows',rows),x);
+  perform pg_temp.ok((select count(*) from business_os.transactions)=n and (r->>'accepted')::int=1 and (r->>'not_accepted')::int=2,'an import check saves nothing and rejects bad rows');
+  perform pg_temp.fails($q$select public.bos_call('import_transactions','{"source":"s","save":true,"rows":[{"kind":"payment","amount":1,"occurred_on":"2026-12-21"}]}','t')$q$,'an import needs approval');
+  r := public.bos_call('import_transactions',jsonb_build_object('source','TEST chat','rows',rows,'save',true,'founder_approved',true),x);
+  perform pg_temp.ok((select count(*) from business_os.transactions)=n+1,'only the valid row is imported');
+  r := public.bos_call('import_transactions',jsonb_build_object('source','TEST chat','rows',rows,'save',true,'founder_approved',true),x);
+  perform pg_temp.ok((select count(*) from business_os.transactions)=n+1 and r->'rows'->0->>'result'='already_imported','the same row is never imported twice');
+  perform pg_temp.ok((select sum(debit-credit) from business_os.journal_lines)=0,'the ledger still balances');
+  r := public.bos_call('save_supplier_quote','{"supplier":"TEST A","item":"TEST tile","unit_price":410}',x); r := public.bos_call('save_supplier_quote','{"supplier":"TEST B","item":"test tile","unit_price":390}',x);
+  perform pg_temp.ok(jsonb_array_length(r->'other_prices')=1,'supplier prices for the same item are compared');
+  r := public.bos_call('save_warranty',jsonb_build_object('project_id',p,'cover','TEST mixer','period_label','5 years','provider','manufacturer','manufacturer','TEST brand'),x);
+  perform pg_temp.ok(r->'warranty'->>'provider'='manufacturer','a manufacturer warranty is kept apart');
+  insert into public.lx_projects(slug,title) values ('test-finish-project','Test'); update business_os.projects set public_project_id=(select id from public.lx_projects where slug='test-finish-project') where id=p;
+  insert into business_os.media(id,project_id,kind,sha256,original_path,original_name,mime_type,size_bytes,alt_text,public_caption) values ('PH-TEST1',p,'render',repeat('a',64),'x','x.jpg','image/jpeg',1,'Drawing of a grey bathroom','Concept') returning * into m;
+  perform business_os.publish_media_row(m,'{"large":"https://luxehome.lk/media/test.webp"}',x);
+  perform pg_temp.ok((select kind='layout' and stage='3D design' and alt_text='Drawing of a grey bathroom' from public.lx_project_gallery where source_ref='PH-TEST1'),'a 3D render is never shown as a finished bathroom');
+  perform pg_temp.ok(not has_function_privilege('anon','public.lx_business(text,jsonb)','execute') and not has_table_privilege('authenticated','business_os.supplier_quotes','select'),'new records are closed to the public');
+end $$;
+rollback;
