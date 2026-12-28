@@ -78,6 +78,7 @@
   if (form) {
     const params = new URLSearchParams(window.location.search);
     const sourceProject = params.get('source_project') || '';
+    const isNewBuild = params.get('project') === 'new';
     form.addEventListener('focusin', function trackFormStart(e) {
       if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) || e.target.name === 'website') return;
       form.removeEventListener('focusin', trackFormStart);
@@ -118,6 +119,7 @@
 
       const queueNotes = [
         `Bathrooms: ${bathroomCount}`,
+        ...(isNewBuild ? ['Project type: New bathroom construction'] : []),
         'Average complete renovation price: LKR 1.5M per bathroom.',
         `Enquiry stage: ${leadStage}`,
         sourceProject ? `Source project: ${sourceProject}` : '',
@@ -180,6 +182,7 @@
         `Phone: ${phone}`,
         `Location: ${location}`,
         `Bathrooms: ${bathroomCount}`,
+        ...(isNewBuild ? ['Project type: New bathroom construction'] : []),
         sourceProject ? `Source project: ${sourceProject}` : '',
         'I submitted a bathroom renovation enquiry through luxehome.lk.',
       ].filter(Boolean).join('\n');
