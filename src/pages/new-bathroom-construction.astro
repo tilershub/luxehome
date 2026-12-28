@@ -1,0 +1,69 @@
+---
+export const prerender = true;
+import LuxeLayout from '../layouts/LuxeLayout.astro';
+import { PROJECT_INITIATION, SITE_VISIT_PRICE, SITE_URL, waLink } from '../lib/luxe-config';
+import { ORG_ID, breadcrumbSchema, faqSchema, jsonLd } from '../lib/seo';
+
+const title = 'New Bathroom Construction in Sri Lanka | BathSpace';
+const description = 'Build a new bathroom with BathSpace: layout, plumbing, waterproofing, tiling and fixtures. LKR 10,000 site visit includes a layout and quotation.';
+const visit = '/book-site-inspection?project=new';
+const whatsapp = waLink('Hi BathSpace, I am planning new bathroom construction. My property is in: ');
+const faqs = [
+  { q: 'Can BathSpace build a bathroom in a new house?', a: 'Yes, subject to the location, site readiness and agreed scope. We can coordinate the bathroom work with your house contractor or architect. Structural work and any approvals must be agreed separately.' },
+  { q: 'How much does a new bathroom cost in Sri Lanka?', a: 'BathSpace’s average project price is LKR 1.5 million. It is a planning reference, not a fixed new-build package or national market average. The cost depends on room size, readiness of walls and floors, service connections, selected fixtures and agreed inclusions.' },
+  { q: 'When should I arrange a site visit?', a: 'Before plumbing positions, floor levels and wall finishes are finalised where possible. Share any existing architectural drawings and tell us what has already been built.' },
+  { q: 'What is included in the site visit?', a: PROJECT_INITIATION.copy + ' ' + PROJECT_INITIATION.design },
+  { q: 'Can I supply tiles or bathware myself?', a: 'Yes, subject to suitability and agreement. The quotation must identify who supplies each item, quantities, installation responsibilities and applicable warranty terms.' },
+  { q: 'Is sending an online enquiry a confirmed booking?', a: 'No. We confirm the location, visit scope, payment arrangements and appointment with you separately.' },
+];
+const schema = jsonLd(
+  { '@type': 'Service', '@id': SITE_URL + '/#new-bathroom-construction', name: 'New bathroom construction in Sri Lanka', serviceType: 'New bathroom construction', provider: { '@id': ORG_ID }, areaServed: { '@type': 'Country', name: 'Sri Lanka' }, url: SITE_URL + '/new-bathroom-construction', description },
+  breadcrumbSchema([{ name: 'Home', path: '/' }, { name: 'New bathroom construction', path: '/new-bathroom-construction' }]),
+  faqSchema(faqs)
+);
+---
+<LuxeLayout title={title} description={description}>
+  <script is:inline type="application/ld+json" set:html={schema} slot="head"></script>
+  <section class="nb-hero"><div class="nb-wrap">
+    <p class="lx-eyebrow">BathSpace by LUXEhome · New homes and unfinished bathrooms</p>
+    <h1>New bathroom construction in Sri Lanka</h1>
+    <p>Build the bathroom around your actual room, not around a standard package. BathSpace coordinates layout planning, agreed civil work, plumbing, waterproofing, tiling, electrical provisions, fixtures and finishing through to handover.</p>
+    <div class="nb-actions"><a class="nb-primary" href={visit} data-funnel="site_visit_interest">Request a {SITE_VISIT_PRICE} site visit</a><a href={whatsapp} data-contact-placement="new_construction" target="_blank" rel="noopener noreferrer">Discuss your plans on WhatsApp</a></div>
+    <p class="nb-note">Your first conversation is free. The visit includes measurements, a layout plan and a written quotation. No payment or appointment is confirmed online.</p>
+  </div></section>
+  <section class="nb-wrap nb-section">
+    <h2>New construction or renovation: what changes?</h2>
+    <div class="nb-grid"><article><h3>New bathroom construction</h3><p>We first assess what is already built: walls, slab, plaster, service connections and floor levels. Agree remaining civil work, fixtures and connections with the main building team before finishing.</p></article><article><h3>Existing bathroom renovation</h3><p>Allow for removing old fittings and finishes, inspecting hidden damage and deciding which services can remain. Existing conditions may change the final scope.</p><a href="/bathroom-renovation">Explore complete bathroom renovation →</a></article></div>
+  </section>
+  <section class="nb-wrap nb-section">
+    <h2>What to decide before the walls and floors are finished</h2>
+    <div class="nb-grid">
+      <article><h3>Layout and clearances</h3><p>Resolve the door swing, shower, WC, vanity and service access using actual fixture dimensions. Share plans and intended users' requirements.</p></article>
+      <article><h3>Plumbing and drainage</h3><p>Coordinate hot and cold water routes, waste outlets, pipe access, drain positions and levels. Pressure-test supply pipes according to the selected system before they are concealed.</p><a href="/blog/bathroom-plumbing">Plumbing and pressure testing →</a></article>
+      <article><h3>Floor levels and waterproofing</h3><p>Plan finished floor levels, falls, thresholds and membrane connections together. Follow the specified product's preparation and curing instructions, and complete the agreed water test before tiling.</p><a href="/blog/bathroom-waterproofing">Waterproofing and flood tests →</a></article>
+      <article><h3>Electrical, ventilation and fixtures</h3><p>Coordinate electrical provisions, suitable lighting, ventilation, water heating and fixture installation with the relevant trades. Agree the product models and maintenance access before closing walls.</p></article>
+    </div>
+    <p class="nb-note">Technical references: <a href="https://tokyocement.com/tokyo-superseal-2k-water-proofer/">Tokyo Cement product instructions</a> and <a href="https://www.schluter.com/schluter-us/en_US/faq/shower-system-water-test-how-to">Schlüter water-test guidance</a>. These describe particular systems; use the instructions applicable to the selected products, not a universal curing time or test duration.</p>
+  </section>
+  <section class="nb-wrap nb-section">
+    <h2>How we plan your quotation</h2>
+    <p>BathSpace's average project price is <strong>LKR 1.5 million</strong>. The actual quotation may be lower or higher depending on bathroom size, site conditions, materials and requirements. This is not a fixed price for a new bathroom.</p>
+    <p>Bring the architectural drawings, number of bathrooms, details of work already completed, any client-supplied materials and your preferred fixtures. We identify remaining civil work, plumbing, electrical work, waterproofing, tiles, bathware, vanity, shower glass, ceiling and lighting as applicable. Confirm quantities, exclusions, responsibilities and changes in writing.</p>
+    <p>{PROJECT_INITIATION.copy} {PROJECT_INITIATION.design}</p>
+    <a href="/pricing-guide">Understand pricing and inclusions →</a>
+  </section>
+  <section class="nb-wrap nb-section">
+    <h2>Five new bathrooms in Naiwala</h2>
+    <p>Explore our documented ongoing new-build project in Naiwala, including plumbing and waterproofing stages. The project story distinguishes recorded test outcomes from work still awaiting confirmation.</p>
+    <a href="/projects/naiwala-five-bathroom-construction">Follow the actual construction record →</a>
+    <p>See also our <a href="/how-we-build">construction quality checks</a> and <a href="/projects">project portfolio</a>.</p>
+  </section>
+  <section class="nb-wrap nb-section">
+    <h2>Frequently asked questions</h2>
+    {faqs.map(item => <details><summary>{item.q}</summary><p>{item.a}</p></details>)}
+  </section>
+  <section class="nb-wrap nb-section nb-end"><h2>Start with a measured plan.</h2><p>Share your property town, drawings and the number of bathrooms. We confirm the scope and site access before arranging your visit.</p><a class="nb-primary" href={visit} data-funnel="site_visit_interest">Request your site visit →</a></section>
+</LuxeLayout>
+<style>
+.nb-wrap{width:min(1100px,calc(100% - 40px));margin-inline:auto}.nb-hero{background:#e9ece3;padding:clamp(38px,7vw,86px) 0}.nb-hero h1{font-size:clamp(2.4rem,6vw,4.6rem);line-height:1.08;max-width:19ch}.nb-hero p,.nb-section>p{max-width:74ch;line-height:1.7}.nb-section{padding:clamp(30px,5vw,60px) 0;border-bottom:1px solid #d1d8cb}.nb-section h2{font-size:clamp(1.8rem,4vw,2.8rem);line-height:1.15}.nb-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:20px 0}.nb-grid article{padding:20px;background:#f9f7ef;border:1px solid #d1d8cb}.nb-grid h3{font-size:1.4rem}.nb-grid p,.nb-section details p{line-height:1.65}.nb-actions{display:flex;align-items:center;flex-wrap:wrap;gap:16px;margin:22px 0}.nb-primary{display:inline-flex;min-height:48px;align-items:center;background:#334b39;color:#fff;padding:12px 18px;border-radius:4px;text-decoration:none;font-weight:650}.nb-note{font-size:.88rem}.nb-section details{padding:13px 0;border-top:1px solid #d1d8cb}.nb-section summary{cursor:pointer;font-weight:600}.nb-end{margin-bottom:40px}a:not(.nb-primary){text-underline-offset:3px}a:focus-visible,summary:focus-visible{outline:3px solid #744a20;outline-offset:4px}@media(max-width:700px){.nb-grid{grid-template-columns:1fr}.nb-primary{width:100%;justify-content:center}}
+</style>
