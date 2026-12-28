@@ -47,6 +47,7 @@ const pageSchema = jsonLd(...schemaNodes);
   <section class="info-hero"><p class="lx-eyebrow">{page.eyebrow}</p><h1>{page.title}</h1><p>{page.lead}</p><div class="actions"><a class="lx-btn-wa" href="/book-site-inspection">Discuss my bathroom</a><a class="lx-btn-ghost" href="/projects">See completed projects</a></div></section>
   <section class="info-section"><div class="info-grid">{page.cards.map((card) => <article><h2>{card.title}</h2><p>{card.copy}</p></article>)}</div></section>
   {page.slug === 'pricing-guide' && <ProjectInvestments server:defer />}
+  {['bathroom-renovation','pricing-guide','how-it-works'].includes(page.slug) && <p class="info-section">Building a bathroom in a new house or finishing an unfinished room? <a class="lx-link" href="/new-bathroom-construction">Explore new bathroom construction →</a></p>}
   <section class="info-cta"><div><p class="lx-eyebrow">Start with clarity</p><h2>Ready to discuss your home?</h2></div><a href={waLink(`Hi BathSpace! I am interested in ${page.title}`)} target="_blank" rel="noopener noreferrer">Talk on WhatsApp</a></section>
   {['pricing-guide','bathroom-renovation','how-it-works','materials-brands'].includes(page.slug) && <RenovationFAQ items={page.slug === 'materials-brands' ? RENOVATION_SCOPE_FAQ.slice(2,5) : RENOVATION_SCOPE_FAQ} />}
   {page.slug === 'faq' && <p class="info-section"><a class="lx-link" href={SCOPE_GUIDE_URL}>Read what is included in an average LKR 1.5M bathroom renovation →</a></p>}
