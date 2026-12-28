@@ -178,8 +178,34 @@ const facts = [
 ].filter(([, value]) => value);
 const cover = project.after_image_url ?? (ongoing ? [...done].reverse().flatMap((u) => u.photos)[0]?.image_url : undefined) ?? heroPhotos[0] ?? null;
 const photoCount = roomGroups.reduce((n, room) => n + room.count, 0);
+// Educational diagrams are selected only by published project scope, stages or
+// test types. They illustrate concepts, never assert a completed job or result.
+const technicalTopics = [
+  { key: 'survey', title: 'Site survey and setting out', match: /site (visit|inspection|survey)|measurements|setting out|layout plan/i, steps: ['Measure room','Mark reference','Check layout'], note: 'Dimensions and reference levels inform fixture locations and clearances.' },
+  { key: 'civil', title: 'Civil works', match: /civil works?|masonry|plaster|dummy wall|niche|bench|demolition/i, steps: ['Check substrate','Form openings','Inspect surfaces'], note: 'Wall preparation, niches and supports depend on the approved layout and substrate.' },
+  { key: 'plumbing', title: 'Concealed plumbing', match: /plumb|water supply|ppr|waste pipe/i, steps: ['Route supply','Route waste','Check connections'], note: 'Water supply and wastewater routes serve different functions; verify the layout before covering.' },
+  { key: 'pressure', title: 'Plumbing pressure testing', match: /pressure test|plumbing_pressure/i, steps: ['Pressurize','Monitor gauge','Record outcome'], note: 'Test pressure, duration and acceptance criteria depend on the system and its approved procedure. A diagram is not a test result.' },
+  { key: 'waterproof', title: 'Waterproofing layers', match: /waterproof/i, steps: ['Prepare substrate','Detail junctions','Apply membrane'], note: 'An illustrative continuous membrane protects the floor and vulnerable junctions. Product-specific coverage, reinforcement and curing requirements apply.' },
+  { key: 'screed', title: 'Floor screed and levels', match: /screed|floor level/i, steps: ['Check datum','Form levels','Check falls'], note: 'The specified floor build-up and drainage levels must suit the approved waterproofing and tile system.' },
+  { key: 'slope', title: 'Drainage falls', match: /slope|drainage fall|floor fall|drainage_slope|screed/i, steps: ['Higher point','Fall to drain','Check drainage'], note: 'Water runs from the higher finished floor toward the drain. Actual falls and level differences must be measured on site.' },
+  { key: 'thermal', title: 'Thermal insulation', match: /thermal insulation|pipe insulation|heat insulation/i, steps: ['Identify heat path','Insulate system','Check continuity'], note: 'Insulation reduces heat transfer; material, thickness and location depend on the specified system.' },
+  { key: 'electrical', title: 'Electrical and lighting', match: /electrical|wiring|lighting/i, steps: ['Plan locations','Install safely','Inspect and test'], note: 'Wet-area electrical work requires suitable equipment, protection and verification by a competent person.' },
+  { key: 'tiling', title: 'Tile installation', match: /tiling|tile installation|tile fixing|tile_workmanship/i, steps: ['Set out tiles','Check bonding','Check joints'], note: 'Substrate, compatible adhesive, coverage and movement joints must follow the selected system and layout.' },
+  { key: 'ceiling', title: 'Ceiling and lighting coordination', match: /ceiling/i, steps: ['Coordinate services','Prepare ceiling','Check finish'], note: 'Ceiling details depend on whether the scope is a new ceiling or preparation of an existing one.' },
+  { key: 'fixtures', title: 'Bathware and fixture installation', match: /bathware|fixture|vanity|shower glass|fittings/i, steps: ['Set out fixture','Connect securely','Check operation'], note: 'Fixings, water connections and clearances are checked against the selected fixture requirements.' },
+  { key: 'handover', title: 'Final quality checks', match: /handover|final inspection|final_operational/i, steps: ['Inspect finishes','Check operation','Record sign-off'], note: 'A handover illustration explains the process; only recorded inspection results establish acceptance.' },
+];
+const visualEvidence = [
+  ...project.scope_items.filter(item => !/^(?:no |not |exclude|client suppl|by others)/i.test(item.trim())),
+  ...project.journey.map(j => j.stage),
+  ...project.gallery.map(p => p.stage ?? ''),
+  ...tests.map(t => t.test_type),
+  ...(project.layout ? ['layout plan'] : []),
+];
+const technicalVisuals = technicalTopics.filter(topic => visualEvidence.some(e => topic.match.test(e)));
 const details = [
   { key: 'layout', name: 'Size and layout', show: Boolean(project.layout) }, { key: 'tests', name: 'Tests', show: tests.length > 0 },
+  { key: 'technical', name: 'Construction explained', show: technicalVisuals.length > 0 },
   { key: 'materials', name: 'Materials', show: project.specifications.length > 0 }, { key: 'warranty', name: 'Warranty', show: project.warranty_items.length > 0 },
 ].filter((d) => d.show);
 /* Every project page has these five tabs in this order. A tab without records
@@ -492,6 +518,40 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
       )}
     </section>
   )}
+        </div>}
+        {technicalVisuals.length > 0 && <div data-panel id="detail-technical">
+          <section class="ps-section" id="technical">
+            <h2>Construction explained</h2>
+            <p class="ps-lead">Illustrations of construction concepts relevant to the recorded scope or stages. These are not as-built drawings, actual measurements or proof of completed work. See Progress, Photos and Tests for the project's recorded evidence.</p>
+            <div class="ps-pressure-grid">
+              {technicalVisuals.map(topic => <figure>
+                <h4>{topic.title}</h4>
+                {topic.key === 'waterproof' ? <svg viewBox="0 0 340 155" role="img" aria-label="Conceptual continuous waterproofing membrane at the floor and wall junctions">
+                  <path d="M35 20 V124 H305 V20" stroke="#a3aaa5" stroke-width="24" fill="none"/>
+                  <path d="M49 33 V110 H291 V33" stroke="#28754b" stroke-width="5" fill="none" stroke-linejoin="round"/>
+                  <path d="M50 85 L75 110 M290 85 L265 110" stroke="#a67b31" stroke-width="8" fill="none"/>
+                  <text x="170" y="67" text-anchor="middle" font-size="12" fill="#263c32">Waterproofing membrane</text><path d="M170 73 V107" stroke="#28754b"/>
+                  <text x="170" y="148" text-anchor="middle" font-size="11" fill="#263c32">Substrate and detailed junctions</text>
+                </svg> : topic.key === 'slope' || topic.key === 'screed' ? <svg viewBox="0 0 340 155" role="img" aria-label="Conceptual finished floor falling toward a drain; not to scale">
+                  <path d="M22 45 L170 93 L318 45 V125 H22 Z" fill="#deded4" stroke="#a3aaa5"/>
+                  <path d="M22 45 L160 90 M180 90 L318 45" stroke="#28754b" stroke-width="5" fill="none"/>
+                  <rect x="160" y="85" width="20" height="48" fill="#697b73"/><path d="M70 45 L128 64 L120 55 M128 64 L117 66 M270 45 L212 64 L220 55 M212 64 L223 66" stroke="#277fba" stroke-width="2" fill="none"/>
+                  <text x="170" y="23" text-anchor="middle" font-size="12" fill="#263c32">Fall toward drain</text><text x="170" y="148" text-anchor="middle" font-size="11" fill="#263c32">Concept only · levels vary by project</text>
+                </svg> : topic.key === 'thermal' ? <svg viewBox="0 0 340 155" role="img" aria-label="Conceptual cross-section of pipe surrounded by thermal insulation">
+                  <circle cx="104" cy="75" r="55" fill="#e9d7b2" stroke="#a67b31"/><circle cx="104" cy="75" r="30" fill="#697b73"/><circle cx="104" cy="75" r="23" fill="#d6e8f4"/>
+                  <path d="M139 32 H199 M129 77 H199" stroke="#53635c"/><g fill="#263c32" font-size="12"><text x="204" y="36">Insulation layer</text><text x="204" y="81">Pipe</text><text x="170" y="148" text-anchor="middle" font-size="11">Illustration · thickness not specified</text></g>
+                </svg> : topic.key === 'plumbing' ? <svg viewBox="0 0 340 155" role="img" aria-label="Conceptual separated water supply and wastewater routes">
+                  <rect x="22" y="20" width="296" height="111" fill="#f4f6f3" stroke="#a3aaa5"/>
+                  <path d="M45 34 V69 H230 V45 M57 34 V81 H246 V45" fill="none" stroke="#277fba" stroke-width="5"/>
+                  <path d="M265 53 V104 H85 V125" stroke="#697b73" stroke-width="9" fill="none"/>
+                  <text x="139" y="60" text-anchor="middle" font-size="11" fill="#277fba">Water supply</text><text x="172" y="122" text-anchor="middle" font-size="11" fill="#263c32">Wastewater</text>
+                </svg> : <svg viewBox="0 0 340 105" role="img" aria-label={topic.steps.join(' then ')}>
+                  {topic.steps.map((step,i) => <g><rect x={4+i*113} y="13" width="106" height="76" rx="8" fill="#f4f6f3" stroke="#a1afa6"/><circle cx={57+i*113} cy="34" r="12" fill="#28754b"/><text x={57+i*113} y="38" fill="white" font-size="11" text-anchor="middle">{i+1}</text>{step.split(' ').length > 2 ? <g><text x={57+i*113} y="62" text-anchor="middle" font-size="11" fill="#263c32">{step.split(' ').slice(0,-1).join(' ')}</text><text x={57+i*113} y="76" text-anchor="middle" font-size="11" fill="#263c32">{step.split(' ').at(-1)}</text></g> : <text x={57+i*113} y="69" text-anchor="middle" font-size="11" fill="#263c32">{step}</text>}</g>)}
+                </svg>}
+                <figcaption>{topic.note}</figcaption>
+              </figure>)}
+            </div>
+          </section>
         </div>}
         {project.specifications.length > 0 && <div data-panel id="detail-materials">
   {project.specifications.length > 0 && (
