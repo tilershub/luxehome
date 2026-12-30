@@ -206,6 +206,28 @@ async function readProjects(slug?:string): Promise<ProjectFull[]> {
 }
 
 /** Always current. Throws ProjectsUnavailable when the database cannot be read. */
+/** Sort by documented completion, never publication or edit time.
+ * Month-only records keep their actual display precision; the first day is
+ * used internally as a conservative sort key. Multi-phase labels use the last
+ * recorded completion. Undated projects follow all dated ones.
+ */
+export function completionSortKey(label: string | null | undefined): number {
+ const months = ['january','february','march','april','may','june','july','august','september','october','november','december'];
+ const values: number[] = [];
+ const record = (year: number, month: number, day: number) => {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day) values.push(date.getTime());
+ };
+ const value = label ?? '';
+ for (const m of value.matchAll(/\b(\d{4})-(\d{2})-(\d{2})\b/g)) record(Number(m[1]),Number(m[2]),Number(m[3]));
+ for (const m of value.matchAll(/\b(?:(\d{1,2})(?:st|nd|rd|th)?\s+)?(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{4})\b/gi)) record(Number(m[3]),months.indexOf(m[2].toLowerCase())+1,Number(m[1] ?? 1));
+ return values.length ? Math.max(...values) : Number.NEGATIVE_INFINITY;
+}
+export function compareCompletedProjects(a: LuxeProject, b: LuxeProject): number {
+ const left = completionSortKey(a.completed_label), right = completionSortKey(b.completed_label);
+ return left === right ? a.slug.localeCompare(b.slug) : left > right ? -1 : 1;
+}
+
 export const getProjects = async ():Promise<ProjectFull[]> => listed(await readProjects());
 // Acceptance-test records are reachable by direct link only, never listed.
 const listed = (rows:ProjectFull[]) => rows.filter(p=>!p.slug.startsWith('test-'));
