@@ -6,26 +6,22 @@ import RenovationFAQ from '../components/luxe/RenovationFAQ.astro';
 import ProjectCard from '../components/luxe/ProjectCard.astro';
 import VideoCard from '../components/luxe/VideoCard.astro';
 import { photoSizes, shareImage } from '../lib/photo-sizes.mjs';
-import { getProjectsForMarketing } from '../lib/luxe';
+import { getProjectsForMarketing, compareCompletedProjects, completionSortKey } from '../lib/luxe';
 import { PROJECT_INITIATION_FAQ, SCOPE_GUIDE_URL } from '../lib/luxe-pages';
 import { YOUTUBE_URL, PROJECT_INITIATION, WARRANTY_SCHEDULE, waLink } from '../lib/luxe-config';
 import { renovationServiceSchema, siteVisitServiceSchema, jsonLd } from '../lib/seo';
 
 const projects = await getProjectsForMarketing();
-const completedProjects=projects.filter(p=>p.published && p.project_status==='completed');
-const preferred=['nawala-complete-bathroom-renovation','avissawella-bathroom-renovation','matugama-bathroom-renovation'];
-const featuredProjects=preferred.map(slug=>completedProjects.find(p=>p.slug===slug&&p.after_image_url)).filter((p):p is NonNullable<typeof p>=>Boolean(p));
-const currentProject=projects.find(p=>p.published&&p.project_status==='in_progress');
-const heroProject=featuredProjects.find(p=>p.slug==='nawala-complete-bathroom-renovation');
-const otherFeatured=featuredProjects.filter(p=>p.slug!==heroProject?.slug);
+const completedProjects=projects.filter(p=>p.published && p.project_status==='completed').sort(compareCompletedProjects);
+const featuredProjects=completedProjects.slice(0,3);
+const ongoingProjects=projects.filter(p=>p.published && p.project_status==='in_progress');
+const heroProject=featuredProjects.find(p=>Number.isFinite(completionSortKey(p.completed_label)) && p.after_image_url);
 const heroSrc=heroProject?.after_image_url || '/images/bathroom-tour/cover-1024.webp';
 let heroOrigin: string | undefined;
 try { const u=new URL(heroSrc,Astro.site); if(u.protocol==='https:' && u.origin!==Astro.site?.origin) heroOrigin=u.origin; } catch { /* Keep the image itself as the fallback. */ }
-const latestUpdate=currentProject?.journey.filter(j=>j.entry_date).at(-1);
-const returningClient=completedProjects.some(p=>p.slug==='gampaha-returning-client-two-bathrooms');
 const colomboProof=projects.find(p=>p.published && p.slug.includes('union-place'));
-const heroSizes=photoSizes(heroSrc)!, beforeSizes=photoSizes(heroProject?.before_image_url);
-const HERO_WIDTHS='(max-width: 800px) calc(100vw - 36px), 600px', PAIR_WIDTHS='(max-width: 800px) 46vw, 320px';
+const heroSizes=photoSizes(heroSrc)!;
+const HERO_WIDTHS='(max-width: 800px) calc(100vw - 36px), 600px';
 /* Published project videos: finished rooms first, one design beside them. */
 const videos=projects.filter(p=>p.published).flatMap(p=>p.videos.map(v=>{
   const cover=v.cover_ref ? p.gallery.find(g=>g.source_ref===v.cover_ref) : undefined;
@@ -77,16 +73,16 @@ const consult = waLink('Hi BathSpace, I would like to discuss my bathroom renova
   </section>
   <details class="wrap sinhala-summary" lang="si"><summary>සිංහලෙන් කෙටි විස්තරයක්</summary><p>BathSpace මඟින් නාන කාමර සැලසුම් කිරීමේ සිට ඉදිකිරීම් සහ අවසන් භාරදීම දක්වා සම්පූර්ණ සේවාවක් ලබා දෙන්නෙමු. නාන කාමර අලුත්වැඩියාවක සාමාන්‍ය මිල රු. ලක්ෂ 15කි. අවසන් මිල ප්‍රමාණය, තෝරාගන්නා ද්‍රව්‍ය සහ වැඩ විෂය පථය අනුව වෙනස් වේ. මුල් දුරකථන හෝ WhatsApp සාකච්ඡාව නොමිලේ.</p><a href={consult} data-contact-placement="home_sinhala" target="_blank" rel="noopener noreferrer">WhatsApp මඟින් විමසන්න →</a></details>
   <section class="wrap section" id="home-projects">
-    <header><div><p class="eyebrow">Our work</p><h2>Real homes.<br/><em>Real transformations.</em></h2></div><p>Explore what was built, how it was built and the original project investment where documented.</p></header>
-    {heroProject?.before_image_url && heroProject?.after_image_url && <article class="transformation">
-      <div class="transformation-photos"><figure><img src={beforeSizes!.medium} srcset={beforeSizes!.srcset} sizes={PAIR_WIDTHS} width="640" height="480" alt="Nawala bathroom before renovation" loading="lazy" decoding="async"/><figcaption>Before</figcaption></figure><figure><img src={heroSizes.medium} srcset={heroSizes.srcset} sizes={PAIR_WIDTHS} width="640" height="480" alt="Same Nawala bathroom after renovation" loading="lazy" decoding="async"/><figcaption>After</figcaption></figure></div>
-      <div class="transformation-copy"><p class="eyebrow">Nawala · Completed 29 September 2026</p><h3>One real transformation. From design to handover.</h3><p>Recorded final project value: <strong>LKR 1,881,000</strong>. Plumbing inspection passed and the two-day waterproofing flood test passed without reported issues.</p><a class="text-link" href="/projects/nawala-complete-bathroom-renovation" data-funnel="explore_projects">See the photographs, materials and construction journey →</a></div>
-    </article>}
-    {otherFeatured.length>0 && <div class="project-grid">{otherFeatured.map(project=><ProjectCard project={project}/>)}</div>}
+    <header><div><p class="eyebrow">Our work · Latest first</p><h2>Recently completed<br/><em>bathroom projects.</em></h2></div><p>Explore our latest completed bathrooms, ordered by documented completion date. Discover the photographs, construction journey and investment where recorded.</p></header>
+    {featuredProjects.length>0 && <div class="project-grid">{featuredProjects.map(project=><ProjectCard project={project}/>)}</div>}
     <p class="note">Original project records and photographs. Actual investment shown where documented.</p>
     <a class="text-link" href="/projects" data-funnel="explore_projects">Explore all {completedProjects.length} completed project stories →</a>
-    <div class="proof-strip">{returningClient && <div><strong>Returning homeowner</strong><p>Our Gampaha client commissioned a second bathroom after the first was completed. Both are now complete.</p><a href="/projects/gampaha-returning-client-two-bathrooms">Read the returning-client story →</a></div>}{currentProject && <div><strong>On site now · {currentProject.title}</strong>{latestUpdate && <p>Latest site record{latestUpdate.date_label ? `, ${latestUpdate.date_label}` : ''}: {latestUpdate.note || latestUpdate.stage}</p>}<a href={'/projects/'+currentProject.slug}>Follow current construction progress →</a></div>}</div>
   </section>
+  {ongoingProjects.length>0 && <section class="wrap section" id="home-ongoing-projects">
+    <header><div><p class="eyebrow">Work happening now</p><h2>Ongoing projects.</h2></div><p>Follow real construction progress and documented site updates. These projects have not yet been handed over.</p></header>
+    <div class="project-grid">{ongoingProjects.map(project=><ProjectCard project={project}/>)}</div>
+    <a class="text-link" href="/projects#pj-ongoing-title">Explore ongoing project stories →</a>
+  </section>}
   {videos.length>0 && <section class="wrap section" id="home-videos">
     <header><div><p class="eyebrow">Watch our work</p><h2>From 3D design<br/><em>to the finished room.</em></h2></div><p>Short videos from real BathSpace projects.</p></header>
     <div class="video-row">{videos.map(({kind,project,...v})=><div><VideoCard {...v}/><a class="text-link" href={`/projects/${project.slug}`}>See the {project.location ?? 'full'} project →</a></div>)}</div>
