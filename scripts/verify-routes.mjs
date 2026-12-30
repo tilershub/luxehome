@@ -81,7 +81,7 @@ console.log(`Verified ${staticRoutes.length} prerendered routes and ${ssrRoutes.
 // Live pages are not files, so check what was compiled into the worker.
 const bundle=readdirSync(worker,{recursive:true}).filter(f=>/\.m?js$/.test(f)).map(f=>readFileSync(join(worker,f),'utf8')).join('\n');
 for(const route of ssrRoutes)if(!bundle.includes('"route":"'+route+'"'))throw Error('Server route missing from the worker: '+route);
-for(const marker of ['Without the renovation headaches','LKR 1.5 million','id="investment"','Nawala bathroom before renovation','Same Nawala bathroom after renovation','Returning homeowner','How long will it take?','Pay against agreed milestones','lx-quick-contact','pricing_section_view','whatsapp_contact_click','site_visit_interest']){
+for(const marker of ['Without the renovation headaches','LKR 1.5 million','id="investment"','Recently completed','ordered by documented completion date','home-ongoing-projects','Ongoing projects.','How long will it take?','Pay against agreed milestones','lx-quick-contact','pricing_section_view','whatsapp_contact_click','site_visit_interest']){
  if(!bundle.includes(marker))throw Error('Homepage funnel content missing: '+marker);
 }
 for(const route of ['overseas-bathroom-renovation','book-site-inspection']){
