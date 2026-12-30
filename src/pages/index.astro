@@ -15,8 +15,12 @@ const projects = await getProjectsForMarketing();
 const completedProjects=projects.filter(p=>p.published && p.project_status==='completed').sort(compareCompletedProjects);
 const featuredProjects=completedProjects.slice(0,3);
 const ongoingProjects=projects.filter(p=>p.published && p.project_status==='in_progress');
-const heroProject=featuredProjects.find(p=>Number.isFinite(completionSortKey(p.completed_label)) && p.after_image_url);
-const heroSrc=heroProject?.after_image_url || '/images/bathroom-tour/cover-1024.webp';
+// Prefer the newest project even when its legacy cover field is empty:
+ // the first published finished gallery photograph is valid project evidence.
+const finishedCover=(p: (typeof completedProjects)[number])=>p.after_image_url || p.gallery.find(g=>g.kind==='finished' && g.image_url)?.image_url;
+const heroProject=featuredProjects.find(p=>Number.isFinite(completionSortKey(p.completed_label)) && finishedCover(p));
+const heroCover=heroProject ? finishedCover(heroProject) : undefined;
+const heroSrc=heroCover || '/images/bathroom-tour/cover-1024.webp';
 let heroOrigin: string | undefined;
 try { const u=new URL(heroSrc,Astro.site); if(u.protocol==='https:' && u.origin!==Astro.site?.origin) heroOrigin=u.origin; } catch { /* Keep the image itself as the fallback. */ }
 const colomboProof=projects.find(p=>p.published && p.slug.includes('union-place'));
@@ -53,7 +57,7 @@ const homeFaq = [
 ];
 const consult = waLink('Hi BathSpace, I would like to discuss my bathroom renovation. My property is in: ');
 ---
-<LuxeLayout title="Bathroom Renovation in Sri Lanka | BathSpace by LUXEhome" description="Discover complete bathroom renovation by BathSpace. Explore real projects, technical construction, quality testing and what an average LKR 1.5 million renovation includes." ogImage={shareImage(heroProject?.after_image_url)} viewContent={{content_name:'BathSpace complete bathroom renovation service',content_category:'Premium bathroom renovation',content_type:'service'}}>
+<LuxeLayout title="Bathroom Renovation in Sri Lanka | BathSpace by LUXEhome" description="Discover complete bathroom renovation by BathSpace. Explore real projects, technical construction, quality testing and what an average LKR 1.5 million renovation includes." ogImage={shareImage(heroCover)} viewContent={{content_name:'BathSpace complete bathroom renovation service',content_category:'Premium bathroom renovation',content_type:'service'}}>
   <script is:inline type="application/ld+json" set:html={jsonLd(renovationServiceSchema, siteVisitServiceSchema)} slot="head"></script>
   {heroOrigin && <link rel="preconnect" href={heroOrigin} slot="head" />}
   <link rel="preload" as="image" href={heroSizes.medium} imagesrcset={heroSizes.srcset} imagesizes={HERO_WIDTHS} fetchpriority="high" slot="head" />
@@ -65,7 +69,7 @@ const consult = waLink('Hi BathSpace, I would like to discuss my bathroom renova
       <div class="actions"><a class="primary" href="#home-projects" data-funnel="explore_projects">Explore real transformations <span aria-hidden="true">↓</span></a><a class="secondary" href="#investment" data-funnel="explore_pricing">Understand renovation costs</a></div>
       <div class="trust"><span>Custom design</span><span>Pressure-tested plumbing</span><span>Flood-tested waterproofing</span></div><a class="free-chat" href={consult} data-contact-placement="home_hero" target="_blank" rel="noopener noreferrer">Have a question? Chat with us for free →</a>
     </div>
-    <figure class="hero-art">{heroProject?.after_image_url ? <><img src={heroSizes.medium} srcset={heroSizes.srcset} sizes={HERO_WIDTHS} width="1200" height="900" alt={heroProject.title+' — completed BathSpace bathroom'} fetchpriority="high" decoding="async"/><figcaption><a href={'/projects/'+heroProject.slug}>{heroProject.title} · Explore the completed project →</a></figcaption></> : <><img src="/images/bathroom-tour/cover-1024.webp" width="1586" height="992" alt="BathSpace bathroom design concept" fetchpriority="high" decoding="async"/><figcaption>BathSpace design concept</figcaption></>}</figure>
+    <figure class="hero-art">{heroProject && heroCover ? <><img src={heroSizes.medium} srcset={heroSizes.srcset} sizes={HERO_WIDTHS} width="1200" height="900" alt={heroProject.title+' — completed BathSpace bathroom'} fetchpriority="high" decoding="async"/><figcaption><a href={'/projects/'+heroProject.slug}>{heroProject.title} · Explore the completed project →</a></figcaption></> : <><img src="/images/bathroom-tour/cover-1024.webp" width="1586" height="992" alt="BathSpace bathroom design concept" fetchpriority="high" decoding="async"/><figcaption>BathSpace design concept</figcaption></>}</figure>
   </section>
   <section class="wrap budget-quick" aria-label="Average renovation investment">
     <div><span class="eyebrow">Plan your investment</span><strong>LKR 1.5 million</strong><p>Average complete bathroom renovation price. Every project is individually quoted.</p></div>
