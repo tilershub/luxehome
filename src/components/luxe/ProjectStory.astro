@@ -240,12 +240,10 @@ const tradeTabs = tradeDefinitions.map(t => {
   const count = updates.length + images.length + inspections.length + materials.length;
   return {...t, updates, images, inspections, materials, scope, exclusions, hasLayout, designVideos, count, empty: !count && !scope.length && !exclusions.length && !hasLayout && !designVideos };
 });
-// Retain the existing overview, chronology, gallery, video and detail views.
+// Overview plus the ten direct trade tabs; supplementary records remain within Overview.
 const tabs = [
-  { key: 'overview', name: 'Overview', count: 0, empty: false }, { key: 'progress', name: 'Progress', count: done.length, empty: !diary.length && !loose.size },
-  { key: 'work-stages', name: 'Work Stages', count: 0, empty: false },
-  { key: 'photos', name: 'Photos', count: photoCount, empty: !photoCount }, { key: 'videos', name: 'Videos', count: allVideos.length, empty: !allVideos.length },
-  { key: 'details', name: 'Details', count: 0, empty: !details.length },
+  { key: 'overview', name: 'Overview', count: 0, empty: false },
+  ...tradeTabs.map(t => ({ key: t.key, name: t.name, count: 0, empty: t.empty })),
 ];
 
 const conversation = waLink('Hi BathSpace, I saw your ' + project.title + ' project and would like to discuss my bathroom. My property is in: ');
@@ -312,7 +310,7 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
             {latest.note && <p>{latest.note}</p>}
             <a href="#timeline">See all progress</a>
           </div>}
-          <p class="ps-stage-intro"><a href="#panel-work-stages">Explore the work by stage →</a></p>
+          <p class="ps-stage-intro"><a href="#panel-planning-design">Explore planning and construction stages →</a></p>
           {facts.length > 0 && <dl class="ps-facts">{facts.map(([name, value]) => <div><dt>{name}</dt><dd>{value}</dd></div>)}</dl>}
           {!cover && <p class="ps-empty">{ongoing ? 'Site photographs will appear here as they are approved.' : 'Photographs of this project are not published yet.'}</p>}
         </div>
@@ -382,12 +380,12 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
       </div>
     </section>
   )}
-    </div>
-
-    <div data-panel id="panel-progress">
+    <div class="ps-overview-records">
+      <h2>Project records</h2>
+      <details class="ps-overview-record" id="panel-progress"><summary>Full progress timeline</summary>
       <section class="ps-section" id="timeline">
         <h2>{ongoing ? 'Progress so far' : 'How the work was done'}</h2>
-        {tabs[1].empty && <p class="ps-empty">{ongoing ? 'Site updates will appear here as they are approved.' : 'The step-by-step record of this project is not published yet.'}</p>}
+        {!diary.length && !loose.size && <p class="ps-empty">{ongoing ? 'Site updates will appear here as they are approved.' : 'The step-by-step record of this project is not published yet.'}</p>}
         {ongoing && lastUpdate && <p class="ps-lead">Newest first. Last site update: <time datetime={lastUpdate}>{plainDate(lastUpdate)}</time>.</p>}
         {diaryRooms.length > 1 && <div class="ps-pills" data-filters role="group" aria-label="Choose a bathroom" hidden>
           <button type="button" data-filter="" aria-pressed="true">All</button>
@@ -407,67 +405,8 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
           return part ? <details class="ps-more"><summary>Show {rows.length} {ongoing ? 'earlier' : 'more'} {rows.length === 1 ? 'update' : 'updates'}</summary>{list}</details> : list;
         })())}
       </section>
-    </div>
-
-    <div data-panel id="panel-work-stages">
-      <section class="ps-section">
-        <h2>Explore the work by stage</h2>
-        <p class="ps-lead">Choose a stage to see the published scope, site progress, photographs, materials and technical checks for this project. A stage without records does not imply that work was performed.</p>
-        <div data-tabs class="ps-trades">
-          <div class="ps-pills ps-trade-tabs" role="tablist" aria-label="Construction stages">
-            {tradeTabs.map(t => <button type="button" role="tab" id={`tab-trade-${t.key}`} aria-controls={`trade-${t.key}`} class:list={{'is-empty': t.empty}}>{t.name}</button>)}
-          </div>
-          {tradeTabs.map(t => <div data-panel id={`trade-${t.key}`}>
-            <h3 class="ps-trade-title">{t.name}</h3>
-            {t.empty && <p class="ps-empty">No project records have been published for this stage. It may be pending, outside the agreed scope, or not yet documented.</p>}
-            {t.scope.length > 0 && <div class="ps-brief"><h4>Recorded scope</h4><ul>{t.scope.map(item => <li>{item}</li>)}</ul></div>}
-            {t.exclusions.length > 0 && <div class="ps-brief"><h4>Not included in our scope</h4><ul>{t.exclusions.map(item => <li>{item}</li>)}</ul></div>}
-            {t.hasLayout && <p class="ps-small"><a href="#layout">View the recorded room dimensions and layout plan →</a></p>}
-            {t.designVideos && <p class="ps-small"><a href="#panel-videos">View the design concept videos →</a></p>}
-            {t.updates.length > 0 && <div class="ps-trade-block"><h4>Site progress</h4><ol class="ps-journey">{t.updates.map(u => <li class:list={{planned:u.planned}}>
-              {u.label && <time datetime={u.date || undefined}>{u.label}</time>}
-              <h3>{u.planned && 'Planned: '}{u.title}{u.room && <small> · {u.room}</small>}</h3>
-              {u.note && <p>{u.note}</p>}
-              {u.issue && <p><strong>Found:</strong> {u.issue}</p>}{u.fix && <p><strong>Solution:</strong> {u.fix}</p>}
-            </li>)}</ol></div>}
-            {t.inspections.length > 0 && <div class="ps-trade-block"><h4>{t.key === 'plumbing' ? 'Plumbing pressure and drainage tests' : 'Technical checks'}</h4><div class="ps-tests">
-              {t.inspections.map(test => <article><header><h3>{TEST_NAMES[test.test_type] ?? test.test_type.replaceAll('_',' ')}{test.bathroom_label && <small> · {test.bathroom_label}</small>}</h3><span class={`ps-status ps-status--${test.status}`}>{TEST_STATUS[test.status]}</span></header>
-                {test.summary && <p>{test.summary}</p>}
-                <dl>{[['Started',plainDate(test.started_on)],['Completed',plainDate(test.completed_on)],['Method',test.method],['Measured',test.measured_label],['Duration',test.duration_label],['Accepted when',test.acceptance_criteria]].filter(([,v])=>v).map(([k,v])=><div><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-              </article>)}
-            </div></div>}
-            {t.key === 'plumbing' && project.slug === 'naiwala-five-bathroom-construction' && t.inspections.some(test=>test.test_type === 'plumbing_pressure') && <div class="ps-pressure-visuals">
-              <h4>Manual hydrostatic pressure test — reported readings</h4>
-              <div class="ps-pressure-grid"><figure>
-                <svg viewBox="0 0 340 218" role="img" aria-label="Reported readings: 6 bar initially, 5 bar at 30 minutes, 5 bar at 150 minutes. Initial loss 1 bar; further loss 0 bar.">
-                  {[0,1,2,3,4,5,6].map(v=><g><line x1="34" y1={165-v*20} x2="316" y2={165-v*20} stroke="#a9b3ae" stroke-dasharray="3 4"/><text x="25" y={169-v*20} text-anchor="end" font-size="11" fill="#374942">{v}</text></g>)}
-                  <path d="M34 30 V165 H316" stroke="#53635c" fill="none"/>
-                  <path d="M34 45 L90.4 65 H316" stroke="#28754b" stroke-width="3" fill="none"/>
-                  <g fill="#28754b"><circle cx="34" cy="45" r="4"/><circle cx="90.4" cy="65" r="4"/><circle cx="316" cy="65" r="4"/></g>
-                  <g fill="#263c32" font-size="11"><text x="34" y="25">6 bar</text><text x="90.4" y="83" text-anchor="middle">5 bar</text><text x="316" y="54" text-anchor="end">5 bar</text><text x="200" y="85" text-anchor="middle">No further recorded loss</text><text x="8" y="16">bar</text></g>
-                  {[0,30,60,90,120,150].map(v=><text x={34+v*282/150} y="183" font-size="11" text-anchor="middle" fill="#374942">{v}</text>)}
-                  <text x="175" y="207" text-anchor="middle" font-size="11" fill="#374942">Elapsed time (minutes)</text>
-                </svg>
-                <figcaption>Three reported gauge readings, joined for illustration. This is not a continuous instrument trace.</figcaption>
-              </figure></div>
-              <h4>Procedure and proposed pressure-drop checks</h4>
-              <ol class="ps-test-procedure">
-                <li>Fill the isolated pipework with water and vent trapped air. Check the approved equipment, pipe and fitting ratings before applying pressure.</li>
-                <li>Use a manual hydrostatic pump to apply the specified test pressure (6 bar in the reported site test).</li>
-                <li>At 30 minutes, record the pressure. Proposed maximum initial drop: 0.6 bar.</li>
-                <li>Monitor for a further two hours without topping up; proposed maximum additional drop: 0.2 bar. Inspect exposed connections for leakage.</li>
-                <li>Record readings and investigate any excess loss before repeating an approved test and signing off.</li>
-              </ol>
-              <p class="ps-small"><strong>Recorded vs proposed:</strong> The reported initial loss was 1 bar, greater than the proposed 0.6 bar limit. The subsequent reported loss was 0 bar, within the proposed 0.2 bar limit. The limits are shown as proposed checks, not certification of compliance or a passed inspection. The applicable manufacturer procedure and formal QA sign-off remain to be verified.</p>
-            </div>}
-            {t.images.length > 0 && <div class="ps-trade-block" data-zoom-scope><h4>Site photographs</h4><div class="ps-photos ps-photos--small">{t.images.map(p=><a href={p.image_url} data-zoom data-caption={caption(p) || t.name}><img src={p.variants?.small ?? p.image_url} srcset={srcset(p)} sizes="160px" width={p.width ?? 480} height={p.height ?? 360} alt={p.caption || `${project.title}, ${t.name}`} loading="lazy" decoding="async"/>{caption(p) && <span>{caption(p)}</span>}</a>)}</div></div>}
-            {t.materials.length > 0 && <div class="ps-trade-block"><h4>Materials and specifications</h4><div class="ps-spec-grid">{t.materials.map(item=><article class="ps-spec-item"><p class="ps-spec-category">{item.category}</p><h3>{item.item_name}</h3>{item.brand && <p>{item.brand}</p>}{item.specification && <p class="ps-spec-note">{item.specification}</p>}</article>)}</div></div>}
-          </div>)}
-        </div>
-      </section>
-    </div>
-
-    <div data-panel id="panel-photos">
+      </details>
+      <details class="ps-overview-record" id="panel-photos"><summary>All project photographs</summary>
       <section class="ps-section ps-room-gallery" id="bathroom-journeys">
         <h2 class="ps-sr">Photographs</h2>
         {!photoCount && <p class="ps-empty">{ongoing ? 'Site photographs will appear here as they are approved.' : 'Photographs of this project are not published yet.'}</p>}
@@ -511,9 +450,8 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
           ))}
         </div>
       </section>
-    </div>
-
-    <div data-panel id="panel-videos">
+      </details>
+      <details class="ps-overview-record" id="panel-videos"><summary>Project videos</summary>
   <section class="ps-section" id="videos">
     <h2 class="ps-sr">Videos</h2>
     {!allVideos.length && <p class="ps-empty">No videos of this project are published yet.</p>}
@@ -523,9 +461,8 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
     </div>}
     <div class="ps-video-cards">{allVideos.map(({ kind, room, ...v }) => <div data-kind={kind} class:list={[{ 'is-wide': !v.portrait }]}><VideoCard {...v} /></div>)}</div>
   </section>
-    </div>
-
-    <div data-panel id="panel-details">
+      </details>
+      <details class="ps-overview-record" id="panel-details"><summary>Additional technical details &amp; warranty</summary>
       {!details.length && <section class="ps-section"><p class="ps-empty">Sizes, test results, materials and warranty details appear here once their records are confirmed.</p></section>}
       <div data-tabs>
         {details.length > 0 && <div class="ps-tablist ps-pills ps-pills--detail" role="tablist" aria-label="Details">
@@ -671,7 +608,58 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
   )}
         </div>}
       </div>
+      </details>
     </div>
+    </div>
+
+    {tradeTabs.map(t => <div data-panel id={`panel-${t.key}`}>
+      <section class="ps-section ps-trades">
+            <h2 class="ps-trade-title">{t.name}</h2>
+            {t.empty && <p class="ps-empty">No project records have been published for this stage. It may be pending, outside the agreed scope, or not yet documented.</p>}
+            {t.scope.length > 0 && <div class="ps-brief"><h4>Recorded scope</h4><ul>{t.scope.map(item => <li>{item}</li>)}</ul></div>}
+            {t.exclusions.length > 0 && <div class="ps-brief"><h4>Not included in our scope</h4><ul>{t.exclusions.map(item => <li>{item}</li>)}</ul></div>}
+            {t.hasLayout && <p class="ps-small"><a href="#layout">View the recorded room dimensions and layout plan →</a></p>}
+            {t.designVideos && <p class="ps-small"><a href="#panel-videos">View the design concept videos →</a></p>}
+            {t.updates.length > 0 && <div class="ps-trade-block"><h4>Site progress</h4><ol class="ps-journey">{t.updates.map(u => <li class:list={{planned:u.planned}}>
+              {u.label && <time datetime={u.date || undefined}>{u.label}</time>}
+              <h3>{u.planned && 'Planned: '}{u.title}{u.room && <small> · {u.room}</small>}</h3>
+              {u.note && <p>{u.note}</p>}
+              {u.issue && <p><strong>Found:</strong> {u.issue}</p>}{u.fix && <p><strong>Solution:</strong> {u.fix}</p>}
+            </li>)}</ol></div>}
+            {t.inspections.length > 0 && <div class="ps-trade-block"><h4>{t.key === 'plumbing' ? 'Plumbing pressure and drainage tests' : 'Technical checks'}</h4><div class="ps-tests">
+              {t.inspections.map(test => <article><header><h3>{TEST_NAMES[test.test_type] ?? test.test_type.replaceAll('_',' ')}{test.bathroom_label && <small> · {test.bathroom_label}</small>}</h3><span class={`ps-status ps-status--${test.status}`}>{TEST_STATUS[test.status]}</span></header>
+                {test.summary && <p>{test.summary}</p>}
+                <dl>{[['Started',plainDate(test.started_on)],['Completed',plainDate(test.completed_on)],['Method',test.method],['Measured',test.measured_label],['Duration',test.duration_label],['Accepted when',test.acceptance_criteria]].filter(([,v])=>v).map(([k,v])=><div><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+              </article>)}
+            </div></div>}
+            {t.key === 'plumbing' && project.slug === 'naiwala-five-bathroom-construction' && t.inspections.some(test=>test.test_type === 'plumbing_pressure') && <div class="ps-pressure-visuals">
+              <h4>Manual hydrostatic pressure test — reported readings</h4>
+              <div class="ps-pressure-grid"><figure>
+                <svg viewBox="0 0 340 218" role="img" aria-label="Reported readings: 6 bar initially, 5 bar at 30 minutes, 5 bar at 150 minutes. Initial loss 1 bar; further loss 0 bar.">
+                  {[0,1,2,3,4,5,6].map(v=><g><line x1="34" y1={165-v*20} x2="316" y2={165-v*20} stroke="#a9b3ae" stroke-dasharray="3 4"/><text x="25" y={169-v*20} text-anchor="end" font-size="11" fill="#374942">{v}</text></g>)}
+                  <path d="M34 30 V165 H316" stroke="#53635c" fill="none"/>
+                  <path d="M34 45 L90.4 65 H316" stroke="#28754b" stroke-width="3" fill="none"/>
+                  <g fill="#28754b"><circle cx="34" cy="45" r="4"/><circle cx="90.4" cy="65" r="4"/><circle cx="316" cy="65" r="4"/></g>
+                  <g fill="#263c32" font-size="11"><text x="34" y="25">6 bar</text><text x="90.4" y="83" text-anchor="middle">5 bar</text><text x="316" y="54" text-anchor="end">5 bar</text><text x="200" y="85" text-anchor="middle">No further recorded loss</text><text x="8" y="16">bar</text></g>
+                  {[0,30,60,90,120,150].map(v=><text x={34+v*282/150} y="183" font-size="11" text-anchor="middle" fill="#374942">{v}</text>)}
+                  <text x="175" y="207" text-anchor="middle" font-size="11" fill="#374942">Elapsed time (minutes)</text>
+                </svg>
+                <figcaption>Three reported gauge readings, joined for illustration. This is not a continuous instrument trace.</figcaption>
+              </figure></div>
+              <h4>Procedure and proposed pressure-drop checks</h4>
+              <ol class="ps-test-procedure">
+                <li>Fill the isolated pipework with water and vent trapped air. Check the approved equipment, pipe and fitting ratings before applying pressure.</li>
+                <li>Use a manual hydrostatic pump to apply the specified test pressure (6 bar in the reported site test).</li>
+                <li>At 30 minutes, record the pressure. Proposed maximum initial drop: 0.6 bar.</li>
+                <li>Monitor for a further two hours without topping up; proposed maximum additional drop: 0.2 bar. Inspect exposed connections for leakage.</li>
+                <li>Record readings and investigate any excess loss before repeating an approved test and signing off.</li>
+              </ol>
+              <p class="ps-small"><strong>Recorded vs proposed:</strong> The reported initial loss was 1 bar, greater than the proposed 0.6 bar limit. The subsequent reported loss was 0 bar, within the proposed 0.2 bar limit. The limits are shown as proposed checks, not certification of compliance or a passed inspection. The applicable manufacturer procedure and formal QA sign-off remain to be verified.</p>
+            </div>}
+            {t.images.length > 0 && <div class="ps-trade-block" data-zoom-scope><h4>Site photographs</h4><div class="ps-photos ps-photos--small">{t.images.map(p=><a href={p.image_url} data-zoom data-caption={caption(p) || t.name}><img src={p.variants?.small ?? p.image_url} srcset={srcset(p)} sizes="160px" width={p.width ?? 480} height={p.height ?? 360} alt={p.caption || `${project.title}, ${t.name}`} loading="lazy" decoding="async"/>{caption(p) && <span>{caption(p)}</span>}</a>)}</div></div>}
+            {t.materials.length > 0 && <div class="ps-trade-block"><h4>Materials and specifications</h4><div class="ps-spec-grid">{t.materials.map(item=><article class="ps-spec-item"><p class="ps-spec-category">{item.category}</p><h3>{item.item_name}</h3>{item.brand && <p>{item.brand}</p>}{item.specification && <p class="ps-spec-note">{item.specification}</p>}</article>)}</div></div>}
+      </section>
+    </div>)}
   </div>
   <script is:inline>
   // Shows one group at a time. Runs before first paint; without JavaScript
@@ -709,9 +697,15 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
     });
     // Links such as #videos or #tests open the right tab.
     var open = function () {
-      var el = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1))); if (!el || !root.contains(el)) return;
+      var id = location.hash.length > 1 ? decodeURIComponent(location.hash.slice(1)) : '';
+      if (id === 'panel-work-stages') id = 'panel-planning-design';
+      if (id.indexOf('trade-') === 0) id = 'panel-' + id.slice(6);
+      var el = document.getElementById(id); if (!el || !root.contains(el)) return;
       for (var p = el.closest('[data-panel]'); p; p = p.parentElement.closest('[data-panel]')) { var t = document.getElementById(p.getAttribute('aria-labelledby')); if (t) select(t); }
-      root.scrollIntoView();
+      for (var d = el.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
+      var current = root.querySelector('.ps-tabbar [aria-selected="true"]');
+      if (current) { var row = current.parentElement; row.scrollLeft = current.offsetLeft - row.clientWidth / 2 + current.offsetWidth / 2; }
+      if (el.closest('.ps-overview-record')) el.scrollIntoView(); else root.scrollIntoView();
     };
     open(); addEventListener('hashchange', open);
     root.querySelectorAll('[data-filters]').forEach(function (filters) {
@@ -1029,17 +1023,22 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
 
   .ps-stage-intro { margin-bottom: .9rem; }
   .ps-stage-intro a, .ps-trades a { color: var(--sage-deep); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
-  .ps-trade-tabs { margin-bottom: 1.25rem; }
-  .ps-trade-tabs button { min-height: 44px; white-space: normal; text-align: left; }
+  .ps-overview-records { max-width: 900px; margin: 1rem auto; padding: 0 clamp(1rem, 5vw, 4rem) 1rem; }
+  .ps-overview-records > h2 { margin-bottom: .8rem; }
+  .ps-overview-record { margin-bottom: .75rem; border: 1px solid var(--cream-deep); border-radius: 10px; background: #fff; scroll-margin-top: 160px; }
+  .ps-overview-record > summary { cursor: pointer; padding: 1rem; font-weight: 600; color: var(--sage-deep); }
+  .ps-overview-record > .ps-section { padding-inline: 1rem; }
+  .ps-tabbar .ps-pills { justify-content: flex-start; scrollbar-width: thin; max-width: 1100px; }
+  .ps-tabbar .ps-pills button { min-height: 44px; }
+  @media (min-width: 1000px) {
+    .ps-tabbar .ps-pills { flex-wrap: wrap; overflow-x: visible; }
+  }
+  @media (max-width: 600px) { .ps-tabbar .ps-pills { justify-content: flex-start; } }
   .ps-trade-title { font-size: 1.45rem; margin-bottom: .9rem; }
   .ps-trade-block { margin: 1.4rem 0; }
   .ps-trade-block > h4, .ps-pressure-visuals h4 { margin-bottom: .75rem; font-size: 1.1rem; }
   .ps-trades .ps-brief ul, .ps-test-procedure { padding-left: 1.3rem; line-height: 1.65; }
   .ps-trades .ps-tests dd { overflow-wrap: anywhere; }
-  @media (max-width: 600px) {
-    .ps-trade-tabs { display: grid !important; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .45rem; }
-    .ps-trade-tabs button { border-radius: 8px; justify-content: flex-start; }
-  }
   .ps-pressure-visuals { margin-top: 1.5rem; }
   .ps-pressure-visuals h3 { margin-bottom: .5rem; }
   .ps-pressure-visuals > p { margin-bottom: 1rem; }
