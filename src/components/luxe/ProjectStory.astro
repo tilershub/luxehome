@@ -208,10 +208,42 @@ const details = [
   { key: 'technical', name: 'Construction explained', show: technicalVisuals.length > 0 },
   { key: 'materials', name: 'Materials', show: project.specifications.length > 0 }, { key: 'warranty', name: 'Warranty', show: project.warranty_items.length > 0 },
 ].filter((d) => d.show);
-/* Every project page has these five tabs in this order. A tab without records
-   says so plainly; it never suggests that work was done. */
+// Trade tabs are shared by every project. Use only already-public records.
+// Match the recorded stage/category, not arbitrary text in the whole project story.
+const tradeDefinitions = [
+  { key: 'planning-design', name: 'Planning & Design', match: /plan(?:ning)?|design|survey|site visit|site inspection|measure|setting out|layout|3d|concept|before renovation|existing condition|selection/i },
+  { key: 'civil', name: 'Demolition / Civil Work', match: /demoli|civil|masonry|plaster|dummy wall|niche|bench|strip.out|excavat|screed|substrate|concrete|brick|blockwork/i },
+  { key: 'plumbing', name: 'Plumbing', match: /plumb|pressure test|water supply|ppr|upvc|water pipe|waste pipe|drain(?:age|s)?|pipework|pipe insulation|cistern rough/i },
+  { key: 'wiring', name: 'Wiring', match: /wir(?:e|ing)|electrical|cable|circuit|socket|earthing|rcd/i },
+  { key: 'waterproofing', name: 'Waterproofing', match: /waterproof|flood test|ponding|membrane|water retention/i },
+  { key: 'tiling', name: 'Tiling', match: /tiling|tiles?|grout|tile fixing|tile adhesive/i },
+  { key: 'ceiling-lighting', name: 'Ceiling & Lighting', match: /ceiling|light(?:ing|s)?|led\b|spotlight|ventilat|exhaust fan/i },
+  { key: 'bathware', name: 'Bathware Installation', match: /bathware|fixture|sanitaryware|wash.?basin|toilet|\bwc\b|bidet|mixer|tap\b|brassware|shower head|geyser|bathtub/i },
+  { key: 'vanity-glass', name: 'Vanity Cupboard & Glass Work', match: /vanity|cupboard|cabinet|countertop|mirror|glass|cubicle|shower screen/i },
+  { key: 'other', name: 'Other', match: null },
+];
+const tradeMatch = (key: string, value: string) => {
+  const label = value.replace(/_/g, ' ');
+  const matched = tradeDefinitions.filter(t => t.match?.test(label));
+  return key === 'other' ? matched.length === 0 : matched.some(t => t.key === key);
+};
+const tradeTabs = tradeDefinitions.map(t => {
+  const updates = [...done, ...planned].filter(u => tradeMatch(t.key, u.title));
+  const images = [...roomPhotos.values()].flat().filter(p => tradeMatch(t.key,
+    [p.stage, p.caption, p.kind === 'layout' ? 'layout plan' : p.kind === 'before' || p.kind === 'existing' ? 'before renovation' : ''].filter(Boolean).join(' ')));
+  const inspections = tests.filter(test => tradeMatch(t.key, test.test_type));
+  const materials = project.specifications.filter(item => tradeMatch(t.key, [item.category, item.item_name].join(' ')));
+  const scope = project.scope_items.filter(item => tradeMatch(t.key, item));
+  const exclusions = project.exclusions.filter(item => tradeMatch(t.key, item));
+  const hasLayout = t.key === 'planning-design' && Boolean(project.layout);
+  const designVideos = t.key === 'planning-design' && allVideos.some(v => v.kind === 'design');
+  const count = updates.length + images.length + inspections.length + materials.length;
+  return {...t, updates, images, inspections, materials, scope, exclusions, hasLayout, designVideos, count, empty: !count && !scope.length && !exclusions.length && !hasLayout && !designVideos };
+});
+// Retain the existing overview, chronology, gallery, video and detail views.
 const tabs = [
   { key: 'overview', name: 'Overview', count: 0, empty: false }, { key: 'progress', name: 'Progress', count: done.length, empty: !diary.length && !loose.size },
+  { key: 'work-stages', name: 'Work Stages', count: 0, empty: false },
   { key: 'photos', name: 'Photos', count: photoCount, empty: !photoCount }, { key: 'videos', name: 'Videos', count: allVideos.length, empty: !allVideos.length },
   { key: 'details', name: 'Details', count: 0, empty: !details.length },
 ];
@@ -280,6 +312,7 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
             {latest.note && <p>{latest.note}</p>}
             <a href="#timeline">See all progress</a>
           </div>}
+          <p class="ps-stage-intro"><a href="#panel-work-stages">Explore the work by stage →</a></p>
           {facts.length > 0 && <dl class="ps-facts">{facts.map(([name, value]) => <div><dt>{name}</dt><dd>{value}</dd></div>)}</dl>}
           {!cover && <p class="ps-empty">{ongoing ? 'Site photographs will appear here as they are approved.' : 'Photographs of this project are not published yet.'}</p>}
         </div>
@@ -373,6 +406,64 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
           ))}</ol>;
           return part ? <details class="ps-more"><summary>Show {rows.length} {ongoing ? 'earlier' : 'more'} {rows.length === 1 ? 'update' : 'updates'}</summary>{list}</details> : list;
         })())}
+      </section>
+    </div>
+
+    <div data-panel id="panel-work-stages">
+      <section class="ps-section">
+        <h2>Explore the work by stage</h2>
+        <p class="ps-lead">Choose a stage to see the published scope, site progress, photographs, materials and technical checks for this project. A stage without records does not imply that work was performed.</p>
+        <div data-tabs class="ps-trades">
+          <div class="ps-pills ps-trade-tabs" role="tablist" aria-label="Construction stages">
+            {tradeTabs.map(t => <button type="button" role="tab" id={`tab-trade-${t.key}`} aria-controls={`trade-${t.key}`} class:list={{'is-empty': t.empty}}>{t.name}</button>)}
+          </div>
+          {tradeTabs.map(t => <div data-panel id={`trade-${t.key}`}>
+            <h3 class="ps-trade-title">{t.name}</h3>
+            {t.empty && <p class="ps-empty">No project records have been published for this stage. It may be pending, outside the agreed scope, or not yet documented.</p>}
+            {t.scope.length > 0 && <div class="ps-brief"><h4>Recorded scope</h4><ul>{t.scope.map(item => <li>{item}</li>)}</ul></div>}
+            {t.exclusions.length > 0 && <div class="ps-brief"><h4>Not included in our scope</h4><ul>{t.exclusions.map(item => <li>{item}</li>)}</ul></div>}
+            {t.hasLayout && <p class="ps-small"><a href="#layout">View the recorded room dimensions and layout plan →</a></p>}
+            {t.designVideos && <p class="ps-small"><a href="#panel-videos">View the design concept videos →</a></p>}
+            {t.updates.length > 0 && <div class="ps-trade-block"><h4>Site progress</h4><ol class="ps-journey">{t.updates.map(u => <li class:list={{planned:u.planned}}>
+              {u.label && <time datetime={u.date || undefined}>{u.label}</time>}
+              <h3>{u.planned && 'Planned: '}{u.title}{u.room && <small> · {u.room}</small>}</h3>
+              {u.note && <p>{u.note}</p>}
+              {u.issue && <p><strong>Found:</strong> {u.issue}</p>}{u.fix && <p><strong>Solution:</strong> {u.fix}</p>}
+            </li>)}</ol></div>}
+            {t.inspections.length > 0 && <div class="ps-trade-block"><h4>{t.key === 'plumbing' ? 'Plumbing pressure and drainage tests' : 'Technical checks'}</h4><div class="ps-tests">
+              {t.inspections.map(test => <article><header><h3>{TEST_NAMES[test.test_type] ?? test.test_type.replaceAll('_',' ')}{test.bathroom_label && <small> · {test.bathroom_label}</small>}</h3><span class={`ps-status ps-status--${test.status}`}>{TEST_STATUS[test.status]}</span></header>
+                {test.summary && <p>{test.summary}</p>}
+                <dl>{[['Started',plainDate(test.started_on)],['Completed',plainDate(test.completed_on)],['Method',test.method],['Measured',test.measured_label],['Duration',test.duration_label],['Accepted when',test.acceptance_criteria]].filter(([,v])=>v).map(([k,v])=><div><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+              </article>)}
+            </div></div>}
+            {t.key === 'plumbing' && project.slug === 'naiwala-five-bathroom-construction' && t.inspections.some(test=>test.test_type === 'plumbing_pressure') && <div class="ps-pressure-visuals">
+              <h4>Manual hydrostatic pressure test — reported readings</h4>
+              <div class="ps-pressure-grid"><figure>
+                <svg viewBox="0 0 340 218" role="img" aria-label="Reported readings: 6 bar initially, 5 bar at 30 minutes, 5 bar at 150 minutes. Initial loss 1 bar; further loss 0 bar.">
+                  {[0,1,2,3,4,5,6].map(v=><g><line x1="34" y1={165-v*20} x2="316" y2={165-v*20} stroke="#a9b3ae" stroke-dasharray="3 4"/><text x="25" y={169-v*20} text-anchor="end" font-size="11" fill="#374942">{v}</text></g>)}
+                  <path d="M34 30 V165 H316" stroke="#53635c" fill="none"/>
+                  <path d="M34 45 L90.4 65 H316" stroke="#28754b" stroke-width="3" fill="none"/>
+                  <g fill="#28754b"><circle cx="34" cy="45" r="4"/><circle cx="90.4" cy="65" r="4"/><circle cx="316" cy="65" r="4"/></g>
+                  <g fill="#263c32" font-size="11"><text x="34" y="25">6 bar</text><text x="90.4" y="83" text-anchor="middle">5 bar</text><text x="316" y="54" text-anchor="end">5 bar</text><text x="200" y="85" text-anchor="middle">No further recorded loss</text><text x="8" y="16">bar</text></g>
+                  {[0,30,60,90,120,150].map(v=><text x={34+v*282/150} y="183" font-size="11" text-anchor="middle" fill="#374942">{v}</text>)}
+                  <text x="175" y="207" text-anchor="middle" font-size="11" fill="#374942">Elapsed time (minutes)</text>
+                </svg>
+                <figcaption>Three reported gauge readings, joined for illustration. This is not a continuous instrument trace.</figcaption>
+              </figure></div>
+              <h4>Procedure and proposed pressure-drop checks</h4>
+              <ol class="ps-test-procedure">
+                <li>Fill the isolated pipework with water and vent trapped air. Check the approved equipment, pipe and fitting ratings before applying pressure.</li>
+                <li>Use a manual hydrostatic pump to apply the specified test pressure (6 bar in the reported site test).</li>
+                <li>At 30 minutes, record the pressure. Proposed maximum initial drop: 0.6 bar.</li>
+                <li>Monitor for a further two hours without topping up; proposed maximum additional drop: 0.2 bar. Inspect exposed connections for leakage.</li>
+                <li>Record readings and investigate any excess loss before repeating an approved test and signing off.</li>
+              </ol>
+              <p class="ps-small"><strong>Recorded vs proposed:</strong> The reported initial loss was 1 bar, greater than the proposed 0.6 bar limit. The subsequent reported loss was 0 bar, within the proposed 0.2 bar limit. The limits are shown as proposed checks, not certification of compliance or a passed inspection. The applicable manufacturer procedure and formal QA sign-off remain to be verified.</p>
+            </div>}
+            {t.images.length > 0 && <div class="ps-trade-block" data-zoom-scope><h4>Site photographs</h4><div class="ps-photos ps-photos--small">{t.images.map(p=><a href={p.image_url} data-zoom data-caption={caption(p) || t.name}><img src={p.variants?.small ?? p.image_url} srcset={srcset(p)} sizes="160px" width={p.width ?? 480} height={p.height ?? 360} alt={p.caption || `${project.title}, ${t.name}`} loading="lazy" decoding="async"/>{caption(p) && <span>{caption(p)}</span>}</a>)}</div></div>}
+            {t.materials.length > 0 && <div class="ps-trade-block"><h4>Materials and specifications</h4><div class="ps-spec-grid">{t.materials.map(item=><article class="ps-spec-item"><p class="ps-spec-category">{item.category}</p><h3>{item.item_name}</h3>{item.brand && <p>{item.brand}</p>}{item.specification && <p class="ps-spec-note">{item.specification}</p>}</article>)}</div></div>}
+          </div>)}
+        </div>
       </section>
     </div>
 
@@ -475,47 +566,7 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
           </article>
         ))}
       </div>
-      {project.slug === 'naiwala-five-bathroom-construction' && tests.some(t => t.test_type === 'plumbing_pressure') && (
-        <div class="ps-pressure-visuals" aria-label="Illustrated plumbing pressure testing procedure">
-          <h3>How we check concealed plumbing</h3>
-          <p>First week of December 2026 (approximate). These diagrams illustrate the reported testing procedure, not actual measured readings or proof of a passed test.</p>
-          <div class="ps-pressure-grid">
-            <figure>
-              <h4>Pressure over time</h4>
-              <svg viewBox="0 0 340 224" role="img" aria-label="Illustrative pressure profile: approximately 7 to 8 bar initially, 5 bar after 30 minutes, then 5 bar for a further 120 minutes for a pass. A drop below 5 bar requires inspection and retesting." xmlns="http://www.w3.org/2000/svg">
-                <rect x="38" y="32" width="57" height="128" fill="#f3e9d1"/>
-                <rect x="95" y="32" width="228" height="128" fill="#e6f0e9"/>
-                {[0,2,4,5,6,8].map(v => <g><line x1="38" y1={160-v*16} x2="323" y2={160-v*16} stroke="#a9b3ae" stroke-dasharray="3 4"/><text x="28" y={164-v*16} text-anchor="end" font-size="11" fill="#374942">{v}</text></g>)}
-                <path d="M38 29 V160 H323" stroke="#53635c" fill="none"/>
-                <path d="M38 40 C55 62 73 77 95 80 H323" stroke="#28754b" stroke-width="3" fill="none"/>
-                <path d="M95 80 Q200 91 323 131" stroke="#b4413b" stroke-width="2" stroke-dasharray="5 4" fill="none"/>
-                <g fill="#28754b"><circle cx="38" cy="40" r="4"/><circle cx="95" cy="80" r="4"/><circle cx="323" cy="80" r="4"/></g>
-                <g font-size="11" fill="#263c32"><text x="8" y="18">bar</text><text x="44" y="26" font-weight="600">7–8 bar</text><text x="102" y="70" font-weight="600">5 bar</text><text x="320" y="70" text-anchor="end" fill="#28754b" font-weight="600">PASS</text><text x="320" y="122" text-anchor="end" fill="#b4413b" font-weight="600">FAIL</text></g>
-                {[0,30,60,90,120,150].map(t => <text x={38+t*285/150} y="178" font-size="11" text-anchor="middle" fill="#374942">{t}</text>)}
-                <text x="66" y="195" text-anchor="middle" font-size="10" fill="#374942">Settling</text><text x="209" y="195" text-anchor="middle" font-size="11" fill="#374942">120-minute monitoring</text>
-                <text x="180" y="217" text-anchor="middle" font-size="10" fill="#374942">Elapsed time (minutes)</text>
-              </svg>
-              <figcaption>Initial pressure approximately 7–8 bar; 30 minutes to stabilize at 5 bar; another 120 minutes of monitoring. Total: 150 minutes.</figcaption>
-            </figure>
-            <figure>
-              <h4>Quality control workflow</h4>
-              <svg viewBox="0 0 340 300" role="img" aria-label="Pressurize to 7 to 8 bar, stabilize at 5 bar for 30 minutes, monitor for two hours. If still 5 bar, pass. If below 5 bar, inspect, rectify and repeat the full test." xmlns="http://www.w3.org/2000/svg">
-                <g fill="#f4f6f3" stroke="#a1afa6"><rect x="90" y="5" width="160" height="36" rx="7"/><rect x="90" y="59" width="160" height="43" rx="7"/><rect x="90" y="120" width="160" height="35" rx="7"/></g>
-                <g fill="#263c32" font-size="12" text-anchor="middle"><text x="170" y="27">Pressurize to 7–8 bar</text><text x="170" y="76">Stabilize at 5 bar</text><text x="170" y="91" font-size="10">30 minutes</text><text x="170" y="142">Monitor for 2 hours</text></g>
-                <g stroke="#53635c" fill="none"><path d="M170 41 V59 M166 54 L170 59 L174 54"/><path d="M170 102 V120 M166 115 L170 120 L174 115"/><path d="M170 155 V170 M166 165 L170 170 L174 165"/></g>
-                <path d="M170 170 L236 203 L170 236 L104 203 Z" fill="#f3e9d1" stroke="#a67b31"/>
-                <g fill="#263c32" font-size="12" text-anchor="middle"><text x="170" y="200">Still at</text><text x="170" y="214" font-weight="600">5 bar?</text></g>
-                <path d="M104 203 H53 V247" fill="none" stroke="#28754b"/><text x="75" y="195" font-size="11" text-anchor="middle" fill="#28754b">Yes</text>
-                <rect x="8" y="247" width="90" height="37" rx="7" fill="#e6f0e9" stroke="#28754b"/><text x="53" y="270" font-size="12" font-weight="600" text-anchor="middle" fill="#28754b">PASS</text>
-                <path d="M236 203 H267 V238" fill="none" stroke="#b4413b"/><text x="258" y="195" font-size="11" text-anchor="middle" fill="#b4413b">Below 5</text>
-                <rect x="205" y="238" width="124" height="46" rx="7" fill="#f9e9e6" stroke="#b4413b"/><text x="267" y="256" font-size="11" text-anchor="middle" fill="#263c32">Inspect and rectify</text><text x="267" y="272" font-size="11" text-anchor="middle" font-weight="600" fill="#b4413b">RETEST</text>
-                <path d="M329 261 H337 V23 H250 M256 19 L250 23 L256 27" fill="none" stroke="#b4413b" stroke-dasharray="4 3"/>
-              </svg>
-              <figcaption>Pass at 5 bar after monitoring. If pressure drops below 5 bar, inspect plumbing lines, rectify identified defects and repeat the full procedure.</figcaption>
-            </figure>
-          </div>
-        </div>
-      )}
+
     </section>
   )}
         </div>}
@@ -976,6 +1027,19 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
   .ps-journey h3 { font-size: 1.28rem; line-height: 1.3; } .ps-journey small, .ps-tests small { font: 400 .9rem var(--lx-sans); }
   .ps-journey p { max-width: 62ch; margin-top: .2rem; }
 
+  .ps-stage-intro { margin-bottom: .9rem; }
+  .ps-stage-intro a, .ps-trades a { color: var(--sage-deep); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
+  .ps-trade-tabs { margin-bottom: 1.25rem; }
+  .ps-trade-tabs button { min-height: 44px; white-space: normal; text-align: left; }
+  .ps-trade-title { font-size: 1.45rem; margin-bottom: .9rem; }
+  .ps-trade-block { margin: 1.4rem 0; }
+  .ps-trade-block > h4, .ps-pressure-visuals h4 { margin-bottom: .75rem; font-size: 1.1rem; }
+  .ps-trades .ps-brief ul, .ps-test-procedure { padding-left: 1.3rem; line-height: 1.65; }
+  .ps-trades .ps-tests dd { overflow-wrap: anywhere; }
+  @media (max-width: 600px) {
+    .ps-trade-tabs { display: grid !important; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .45rem; }
+    .ps-trade-tabs button { border-radius: 8px; justify-content: flex-start; }
+  }
   .ps-pressure-visuals { margin-top: 1.5rem; }
   .ps-pressure-visuals h3 { margin-bottom: .5rem; }
   .ps-pressure-visuals > p { margin-bottom: 1rem; }
