@@ -607,12 +607,12 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
             {t.key === 'plumbing' && project.slug === 'naiwala-five-bathroom-construction' && t.inspections.some(test=>test.test_type === 'plumbing_pressure') && <div class="ps-pressure-visuals">
               <h4>Manual hydrostatic pressure test — reported readings</h4>
               <div class="ps-pressure-grid"><figure>
-                <svg viewBox="0 0 340 218" role="img" aria-label="Reported readings: 6 bar initially, 5 bar at 30 minutes, 5 bar at 150 minutes. Initial loss 1 bar; further loss 0 bar.">
+                <svg viewBox="0 0 340 218" role="img" aria-label="Reported readings: 6 bar initially, 5.5 bar at 30 minutes, 5 bar at 150 minutes. Initial loss 0.5 bar; further loss 0.5 bar.">
                   {[0,1,2,3,4,5,6].map(v=><g><line x1="34" y1={165-v*20} x2="316" y2={165-v*20} stroke="#a9b3ae" stroke-dasharray="3 4"/><text x="25" y={169-v*20} text-anchor="end" font-size="11" fill="#374942">{v}</text></g>)}
                   <path d="M34 30 V165 H316" stroke="#53635c" fill="none"/>
-                  <path d="M34 45 L90.4 65 H316" stroke="#28754b" stroke-width="3" fill="none"/>
-                  <g fill="#28754b"><circle cx="34" cy="45" r="4"/><circle cx="90.4" cy="65" r="4"/><circle cx="316" cy="65" r="4"/></g>
-                  <g fill="#263c32" font-size="11"><text x="34" y="25">6 bar</text><text x="90.4" y="83" text-anchor="middle">5 bar</text><text x="316" y="54" text-anchor="end">5 bar</text><text x="200" y="85" text-anchor="middle">No further recorded loss</text><text x="8" y="16">bar</text></g>
+                  <path d="M34 45 L90.4 55 L316 65" stroke="#28754b" stroke-width="3" fill="none"/>
+                  <g fill="#28754b"><circle cx="34" cy="45" r="4"/><circle cx="90.4" cy="55" r="4"/><circle cx="316" cy="65" r="4"/></g>
+                  <g fill="#263c32" font-size="11"><text x="34" y="25">6 bar</text><text x="90.4" y="75" text-anchor="middle">5.5 bar</text><text x="316" y="54" text-anchor="end">5 bar</text><text x="200" y="85" text-anchor="middle">Further loss: 0.5 bar</text><text x="8" y="16">bar</text></g>
                   {[0,30,60,90,120,150].map(v=><text x={34+v*282/150} y="183" font-size="11" text-anchor="middle" fill="#374942">{v}</text>)}
                   <text x="175" y="207" text-anchor="middle" font-size="11" fill="#374942">Elapsed time (minutes)</text>
                 </svg>
@@ -626,7 +626,7 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
                 <li>Monitor for a further two hours without topping up; proposed maximum additional drop: 0.2 bar. Inspect exposed connections for leakage.</li>
                 <li>Record readings and investigate any excess loss before repeating an approved test and signing off.</li>
               </ol>
-              <p class="ps-small"><strong>Recorded vs proposed:</strong> The reported initial loss was 1 bar, greater than the proposed 0.6 bar limit. The subsequent reported loss was 0 bar, within the proposed 0.2 bar limit. The limits are shown as proposed checks, not certification of compliance or a passed inspection. The applicable manufacturer procedure and formal QA sign-off remain to be verified.</p>
+              <p class="ps-small"><strong>Recorded vs proposed:</strong> The reported initial loss was 0.5 bar, within the proposed 0.6 bar limit. The subsequent reported loss was 0.5 bar, greater than the proposed 0.2 bar limit. The limits are shown as proposed checks, not certification of compliance or a passed inspection. The applicable manufacturer procedure and formal QA sign-off remain to be verified.</p>
             </div>}
             {t.images.length > 0 && <div class="ps-trade-block" data-zoom-scope><h4>Site photographs</h4><div class="ps-photos ps-photos--small">{t.images.map(p=><a href={p.image_url} data-zoom data-caption={caption(p) || t.name}><img src={p.variants?.small ?? p.image_url} srcset={srcset(p)} sizes="160px" width={p.width ?? 480} height={p.height ?? 360} alt={p.caption || `${project.title}, ${t.name}`} loading="lazy" decoding="async"/>{caption(p) && <span>{caption(p)}</span>}</a>)}</div></div>}
             {t.materials.length > 0 && <div class="ps-trade-block"><h4>Materials and specifications</h4><div class="ps-spec-grid">{t.materials.map(item=><article class="ps-spec-item"><p class="ps-spec-category">{item.category}</p><h3>{item.item_name}</h3>{item.brand && <p>{item.brand}</p>}{item.specification && <p class="ps-spec-note">{item.specification}</p>}</article>)}</div></div>}
