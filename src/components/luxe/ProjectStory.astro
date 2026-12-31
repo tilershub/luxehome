@@ -218,7 +218,8 @@ const tradeDefinitions = [
   { key: 'tiling', name: 'Tiling', match: /tiling|tiles?|grout|tile fixing|tile adhesive/i },
   { key: 'ceiling-lighting', name: 'Ceiling & Lighting', match: /ceiling|light(?:ing|s)?|led\b|spotlight|ventilat|exhaust fan/i },
   { key: 'bathware', name: 'Bathware Installation', match: /bathware|fixture|sanitaryware|wash.?basin|toilet|\bwc\b|bidet|mixer|tap\b|brassware|shower head|geyser|bathtub/i },
-  { key: 'vanity-glass', name: 'Vanity Cupboard & Glass Work', match: /vanity|cupboard|cabinet|countertop|mirror|glass|cubicle|shower screen/i },
+  { key: 'vanity-mirror', name: 'Vanity Cupboard & Mirror', match: /vanity|cupboard|cabinet|counter\s?top|mirror/i },
+  { key: 'glass-work', name: 'Glass Work', match: /\bglass\b|cubicle|shower\s*(?:screen|enclosure|partition)|glaz(?:ing|ed)|sandblast/i },
   { key: 'other', name: 'Other', match: null },
 ];
 const tradeMatch = (key: string, value: string) => {
@@ -253,7 +254,7 @@ const tradeTabs = tradeDefinitions.map(t => {
   const count = updates.length + images.length + videos.length + inspections.length + materials.length;
   return {...t, updates, images, videos, inspections, materials, scope, exclusions, hasLayout, count, empty: !count && !scope.length && !exclusions.length && !hasLayout };
 });
-// Overview plus the ten direct trade tabs; supplementary records remain within Overview.
+// Overview plus eleven direct trade tabs; supplementary records remain within Overview.
 const tabs = [
   { key: 'overview', name: 'Overview', count: 0, empty: false },
   ...tradeTabs.map(t => ({ key: t.key, name: t.name, count: 0, empty: t.empty })),
@@ -673,6 +674,7 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
       if (['panel-photos','bathroom-journeys','panel-videos','videos'].includes(id)) id = 'final-results';
       if (id === 'before-after') id = 'panel-planning-design';
       if (id.indexOf('trade-') === 0) id = 'panel-' + id.slice(6);
+      if (id === 'panel-vanity-glass') id = 'panel-vanity-mirror';
       var el = document.getElementById(id); if (!el || !root.contains(el)) return;
       for (var p = el.closest('[data-panel]'); p; p = p.parentElement.closest('[data-panel]')) { var t = document.getElementById(p.getAttribute('aria-labelledby')); if (t) select(t); }
       for (var d = el.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
