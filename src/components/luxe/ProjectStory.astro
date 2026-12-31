@@ -24,7 +24,7 @@ const caption = (p: Photo) => [p.caption, p.bathroom_label, plainDate(p.taken_on
 
 const beforePhotos = unique([project.before_image_url, ...(project.before_image_urls ?? []), ...ofKind('before', 'existing')]);
 const heroPhotos = unique([project.after_image_url, ...ofKind(...(ongoing ? ['finished', 'progress'] : ['finished']))]).filter((u) => !beforePhotos.includes(u));
-const compare = !ongoing && project.before_image_url && project.after_image_url ? { before: project.before_image_url, after: project.after_image_url } : null;
+
 
 /* Videos stay on YouTube and load only when played. A 3D design is always
    labelled as a concept, so it can never pass for the finished room. */
@@ -39,12 +39,12 @@ const allVideos = [...project.videos].sort((a, b) => {
 }).map((v) => {
   const cover = v.cover_ref ? project.gallery.find((p) => p.source_ref === v.cover_ref) : undefined;
   return {
-    kind: v.kind, id: v.id, title: v.title, portrait: v.is_short, embedUrl: `https://www.youtube-nocookie.com/embed/${v.youtube_id}`,
+    kind: v.kind, id: v.id, title: v.title, stageHint: cover?.stage ?? '', portrait: v.is_short, embedUrl: `https://www.youtube-nocookie.com/embed/${v.youtube_id}`,
     coverImage: cover ? cover.variants?.medium ?? cover.image_url : v.thumbnail_url,
     eyebrow: [VIDEO_LABEL[v.kind], v.bathroom_label].filter(Boolean).join(' · '), description: VIDEO_NOTE[v.kind],
   };
 });
-const videoKinds = VIDEO_ORDER.filter((kind) => allVideos.some((v) => v.kind === kind));
+const overviewVideos = allVideos.filter(v => v.kind === 'finished' || v.kind === 'review');
 
 const plan = layoutPlan(project.layout);
 const allTests = project.tests.filter((t) => t.status !== 'not_applicable');
@@ -123,20 +123,19 @@ const numberedRooms = roomEntries.map(([key,label]) => {
   if (!number) { while (usedRoomNumbers.has(nextRoomNumber)) nextRoomNumber++; number = nextRoomNumber++; usedRoomNumbers.add(number); }
   return {key,label,number,description:roomDescription(label)};
 }).sort((a,b)=>a.number-b.number);
-// Photos only: the written diary is in Progress and every test is in Details.
-const PHOTO_STAGES = [
-  ['Before', [0]], ['Layout', [1]], ['3D design', [2]], ['Construction', [3, 4, 5, 7, 8, 10, 11, 12, 13, 14]], ['Tests', [6, 9]], ['Finished', [15]],
-] as const;
-const roomGroups = [...numberedRooms, ...(roomPhotos.get('')?.length ? [{ key: '', label: grouped ? 'Whole project' : 'Photographs', number: 0, description: '' }] : [])].map((room) => {
-  const photos = roomPhotos.get(room.key) ?? [];
-  const stages = PHOTO_STAGES.map(([name, ids]) => ({
-    name, groups: ids.map((n) => ({
-      name: stageNames[n],
-      photos: photos.filter((p) => stageOf(p.kind, p.stage, p.caption ?? '') === stageNames[n]).sort((a, b) => (a.taken_on || '9999').localeCompare(b.taken_on || '9999')),
-    })).filter((g) => g.photos.length),
-  })).filter((stage) => stage.groups.length).map((stage) => ({ ...stage, count: stage.groups.reduce((n, g) => n + g.photos.length, 0) }));
-  return { ...room, title: room.number ? 'Bathroom ' + String(room.number).padStart(2, '0') : room.label, stages, count: photos.length };
-}).filter((room) => room.stages.length);
+// Final images are reserved for Overview. Explicit evidence kinds take priority
+// over caption keywords, so a design concept cannot become a finished photo.
+const allRoomPhotos = [...roomPhotos.values()].flat();
+const isFinishedPhoto = (p: RoomPhoto) => p.kind === 'finished' || (
+  !ongoing && p.image_url === project.after_image_url &&
+  !['layout','before','existing','evidence'].includes(p.kind)
+);
+const finalPhotos = allRoomPhotos.filter(isFinishedPhoto);
+const finalPhotoGroups = [...numberedRooms.map(r => ({
+  key: r.key, label: 'Bathroom ' + String(r.number).padStart(2,'0') + (r.description ? ' · ' + r.description : ''),
+})), {key: '', label: numberedRooms.length ? 'Whole project' : 'Finished bathroom'}].map(r => ({
+  ...r, photos: finalPhotos.filter(p => roomKey(p.bathroom_label) === r.key),
+})).filter(r => r.photos.length);
 const photoBatches = (photos: RoomPhoto[], limit=8) => Array.from({length:Math.ceil(photos.length/limit)},(_,i)=>photos.slice(i*limit,(i+1)*limit));
 /* The diary: every dated update from every bathroom in one place. A photo joins
    an update when it was published with it, or when it is the only update for
@@ -176,8 +175,8 @@ const facts = [
   ['Bathroom size', project.dimensions_label], ['Floor area', project.area_label],
   [/day|week|month|20\d\d/i.test(project.duration_label ?? '') ? 'Duration' : 'Project', project.duration_label], ['Investment', project.estimate_label],
 ].filter(([, value]) => value);
-const cover = project.after_image_url ?? (ongoing ? [...done].reverse().flatMap((u) => u.photos)[0]?.image_url : undefined) ?? heroPhotos[0] ?? null;
-const photoCount = roomGroups.reduce((n, room) => n + room.count, 0);
+const cover = finalPhotos[0]?.image_url ?? (ongoing ? [...done].reverse().flatMap((u) => u.photos)[0]?.image_url ?? heroPhotos[0] : undefined) ?? null;
+
 // Educational diagrams are selected only by published project scope, stages or
 // test types. They illustrate concepts, never assert a completed job or result.
 const technicalTopics = [
@@ -229,16 +228,30 @@ const tradeMatch = (key: string, value: string) => {
 };
 const tradeTabs = tradeDefinitions.map(t => {
   const updates = [...done, ...planned].filter(u => tradeMatch(t.key, u.title));
-  const images = [...roomPhotos.values()].flat().filter(p => tradeMatch(t.key,
-    [p.stage, p.caption, p.kind === 'layout' ? 'layout plan' : p.kind === 'before' || p.kind === 'existing' ? 'before renovation' : ''].filter(Boolean).join(' ')));
+  const images = allRoomPhotos.filter(p => {
+    if (isFinishedPhoto(p)) return false;
+    if (p.kind === 'layout' || p.kind === 'before' || p.kind === 'existing') return t.key === 'planning-design';
+    const stage = p.stage || '';
+    const knownStage = tradeDefinitions.some(d => d.match?.test(stage.replace(/_/g, ' ')));
+    return tradeMatch(t.key, knownStage ? stage : p.caption || stage);
+  });
+  const videos = allVideos.filter(v => {
+    if (v.kind === 'finished' || v.kind === 'review') return false;
+    if (v.kind === 'design') return t.key === 'planning-design';
+    // Each video has one unique player ID. Use a single clear trade, or Other
+    // for mixed or unclassified progress videos; do not duplicate the player.
+    const matches = (value: string) => tradeDefinitions.filter(d => d.match?.test(value.replace(/_/g, ' ')));
+    const byTitle = matches(v.title), byCover = matches(v.stageHint);
+    const key = byTitle.length === 1 ? byTitle[0].key : byTitle.length === 0 && byCover.length === 1 ? byCover[0].key : 'other';
+    return t.key === key;
+  });
   const inspections = tests.filter(test => tradeMatch(t.key, test.test_type));
   const materials = project.specifications.filter(item => tradeMatch(t.key, [item.category, item.item_name].join(' ')));
   const scope = project.scope_items.filter(item => tradeMatch(t.key, item));
   const exclusions = project.exclusions.filter(item => tradeMatch(t.key, item));
   const hasLayout = t.key === 'planning-design' && Boolean(project.layout);
-  const designVideos = t.key === 'planning-design' && allVideos.some(v => v.kind === 'design');
-  const count = updates.length + images.length + inspections.length + materials.length;
-  return {...t, updates, images, inspections, materials, scope, exclusions, hasLayout, designVideos, count, empty: !count && !scope.length && !exclusions.length && !hasLayout && !designVideos };
+  const count = updates.length + images.length + videos.length + inspections.length + materials.length;
+  return {...t, updates, images, videos, inspections, materials, scope, exclusions, hasLayout, count, empty: !count && !scope.length && !exclusions.length && !hasLayout };
 });
 // Overview plus the ten direct trade tabs; supplementary records remain within Overview.
 const tabs = [
@@ -299,9 +312,9 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
 
     <div data-panel id="panel-overview">
       <section class="ps-section ps-overview" aria-label="Overview">
-        {cover && <a class="ps-cover" href="#panel-photos">
-          <img src={cover} srcset={srcset(photo(cover))} sizes="(max-width: 760px) 100vw, 430px" width={photo(cover).width ?? 1200} height={photo(cover).height ?? 900} alt={photo(cover).caption || `${project.title}, ${ongoing ? 'work in progress' : 'finished bathroom'}`} fetchpriority="high" decoding="async" />
-          <span>See all photos</span>
+        {cover && <a class="ps-cover" href={finalPhotos.length ? "#final-results" : "#panel-planning-design"}>
+          <img src={cover} srcset={srcset(photo(cover))} sizes="(max-width: 760px) 100vw, 430px" width={photo(cover).width ?? 1200} height={photo(cover).height ?? 900} alt={photo(cover).caption || `${project.title}, ${finalPhotos.some(p => p.image_url === cover) ? 'finished bathroom' : 'work in progress'}`} fetchpriority="high" decoding="async" />
+          <span>{finalPhotos.length ? "See final results" : "Explore project stages"}</span>
         </a>}
         <div>
           {latest && <div class="ps-latest">
@@ -315,9 +328,23 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
           {!cover && <p class="ps-empty">{ongoing ? 'Site photographs will appear here as they are approved.' : 'Photographs of this project are not published yet.'}</p>}
         </div>
       </section>
+    <section class="ps-section ps-room-gallery" id="final-results">
+      <h2>Final results</h2>
+      {ongoing && <p class="ps-lead">This project is in progress. Only photographs and videos recorded as finished are shown here.</p>}
+      {!finalPhotos.length && !overviewVideos.some(v => v.kind === 'finished') && <p class="ps-empty">Finished bathroom photographs and videos are not published yet.</p>}
+      {finalPhotoGroups.map(group => <div class="ps-room-substage" data-zoom-scope>
+        {finalPhotoGroups.length > 1 && <h3>{group.label}</h3>}
+        {photoBatches(group.photos).map((batch, bi) => {
+          const gallery = <div class="ps-photos">{batch.map(p => <a href={p.image_url} data-zoom data-caption={caption(p) || group.label}><img src={p.variants?.medium ?? p.image_url} srcset={srcset(p)} sizes="(max-width: 600px) 50vw, 280px" width={p.width ?? 480} height={p.height ?? 360} alt={p.caption || project.title + ', ' + group.label} loading="lazy" decoding="async" />{caption(p) && <span>{caption(p)}</span>}</a>)}</div>;
+          return bi === 0 ? gallery : <details class="ps-room-batch"><summary>More finished photographs</summary>{gallery}</details>;
+        })}
+      </div>)}
+      {overviewVideos.filter(v=>v.kind === 'finished').length > 0 && <div class="ps-trade-block"><h3>Finished bathroom videos</h3><div class="ps-video-cards">{overviewVideos.filter(v=>v.kind === 'finished').map(({kind,stageHint,...v}) => <div class:list={[{'is-wide':!v.portrait}]}><VideoCard {...v} /></div>)}</div></div>}
+      {overviewVideos.filter(v=>v.kind === 'review').length > 0 && <div class="ps-trade-block"><h3>Client review videos</h3><div class="ps-video-cards">{overviewVideos.filter(v=>v.kind === 'review').map(({kind,stageHint,...v}) => <div class:list={[{'is-wide':!v.portrait}]}><VideoCard {...v} /></div>)}</div></div>}
+    </section>
   {(project.story || project.client_requirements) && (
     <section class="ps-section" id="story">
-      <h2>{ongoing ? 'The project' : 'The story'}</h2>
+      <h2>Project highlights</h2>
       {project.client_requirements && <div class="ps-brief"><h3>What the client asked for</h3>{project.client_requirements.split('\n\n').map((para) => <p>{para}</p>)}</div>}
       {project.story && <div class="ps-story">{project.story.split('\n\n').map((para) => <p>{para}</p>)}</div>}
       {(project.scope_items.length > 0 || project.exclusions.length > 0) && (
@@ -399,68 +426,12 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
               <h3>{u.title}{u.room && <small> · {u.room}</small>}</h3>
               {u.note && <p>{u.note}</p>}
               {(u.issue || u.fix) && <div class="ps-callout"><div class="ps-callout-title">What we found and how we handled it</div>{u.issue && <p><strong>Found:</strong> {u.issue}</p>}{u.fix && <p><strong>Solution:</strong> {u.fix}</p>}</div>}
-              {u.photos.length > 0 && <div class="ps-photos ps-photos--small">{u.photos.map((p) => <a href={p.image_url} data-zoom data-caption={caption(p) || u.title}><img src={p.variants?.small ?? p.image_url} srcset={srcset(p)} sizes="160px" width={p.width ?? 480} height={p.height ?? 360} alt={p.alt_text || p.caption || `${project.title}, ${u.title}`} loading="lazy" decoding="async" /></a>)}</div>}
+              {u.photos.length > 0 && <p class="ps-small">See the relevant work-stage tab for site photographs.</p>}
             </li>
           ))}</ol>;
           return part ? <details class="ps-more"><summary>Show {rows.length} {ongoing ? 'earlier' : 'more'} {rows.length === 1 ? 'update' : 'updates'}</summary>{list}</details> : list;
         })())}
       </section>
-      </details>
-      <details class="ps-overview-record" id="panel-photos"><summary>All project photographs</summary>
-      <section class="ps-section ps-room-gallery" id="bathroom-journeys">
-        <h2 class="ps-sr">Photographs</h2>
-        {!photoCount && <p class="ps-empty">{ongoing ? 'Site photographs will appear here as they are approved.' : 'Photographs of this project are not published yet.'}</p>}
-        <div data-tabs>
-          {roomGroups.length > 1 && <div class="ps-tablist ps-pills" role="tablist" aria-label="Bathrooms">
-            {roomGroups.map((room, ri) => <button type="button" role="tab" id={`tab-room-${ri}`} aria-controls={`room-${ri}`}>{room.title}{room.description && <small>{room.description}</small>}</button>)}
-          </div>}
-          {roomGroups.map((room, ri) => (
-            <div data-panel id={`room-${ri}`}>
-              {roomGroups.length > 1 && <h3 class="ps-panel-title">{[room.title, room.description].filter(Boolean).join(' · ')}</h3>}
-              <div data-tabs>
-                <div class="ps-tablist ps-pills ps-pills--quiet" role="tablist" aria-label={`${room.title}: stages`}>
-                  {room.stages.map((stage, si) => <button type="button" role="tab" id={`tab-room-${ri}-${si}`} aria-controls={`room-${ri}-${si}`} data-default={si === room.stages.length - 1 ? '' : undefined}>{stage.name}<small>{stage.count}</small></button>)}
-                </div>
-                {room.stages.map((stage, si) => (
-                  <div data-panel data-zoom-scope id={`room-${ri}-${si}`}>
-                    <h4 class="ps-panel-title">{stage.name}</h4>
-                    {stage.name === 'Before' && !grouped && compare && <div class="ps-before-after" id="before-after">
-      <div class="ps-compare" style="--pos:50%">
-        <img src={compare.after} srcset={srcset(photo(compare.after))} sizes="(max-width: 940px) 100vw, 860px" alt={`${project.title} after the renovation`} width="1200" height="900" loading="lazy" decoding="async" />
-        <img class="ps-compare-before" src={compare.before} srcset={srcset(photo(compare.before))} sizes="(max-width: 940px) 100vw, 860px" alt={`${project.title} before the renovation`} width="1200" height="900" loading="lazy" decoding="async" />
-        <span class="ps-tag ps-tag--before" aria-hidden="true">Before</span><span class="ps-tag ps-tag--after" aria-hidden="true">After</span>
-        <span class="ps-compare-line" aria-hidden="true"><b>‹ ›</b></span>
-        <input type="range" min="0" max="100" value="50" aria-label="Slide to compare the bathroom before and after the renovation" />
-      </div>
-      <p class="ps-small">Drag to compare. The photographs may have been taken from different positions.</p>
-                    </div>}
-                    {stage.groups.map((group) => (
-                      <div class="ps-room-substage">
-                        {['Construction', 'Tests'].includes(stage.name) && <h3>{group.name}</h3>}
-                        {photoBatches(group.photos).map((batch, bi) => {
-                          const gallery = <div class="ps-photos">{batch.map((p) => <a href={p.image_url} data-zoom data-caption={caption(p) || group.name}><img src={p.variants?.medium ?? p.image_url} srcset={srcset(p)} sizes="(max-width: 600px) 50vw, 280px" width={p.width ?? 480} height={p.height ?? 360} alt={p.alt_text || p.caption || `${project.title}, ${group.name}`} loading="lazy" decoding="async" />{p.caption && <span>{p.caption}</span>}{p.taken_on && <time datetime={p.taken_on}>{plainDate(p.taken_on)}</time>}</a>)}</div>;
-                          return bi === 0 ? gallery : <details class="ps-room-batch"><summary>More photographs · {bi * 8 + 1}–{bi * 8 + batch.length} of {group.photos.length}</summary>{gallery}</details>;
-                        })}
-                      </div>
-                    ))}
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-      </details>
-      <details class="ps-overview-record" id="panel-videos"><summary>Project videos</summary>
-  <section class="ps-section" id="videos">
-    <h2 class="ps-sr">Videos</h2>
-    {!allVideos.length && <p class="ps-empty">No videos of this project are published yet.</p>}
-    {videoKinds.length > 1 && <div class="ps-pills" data-filters role="group" aria-label="Choose a type of video" hidden>
-      <button type="button" data-filter="" aria-pressed="true">All<small>{allVideos.length}</small></button>
-      {videoKinds.map((kind) => <button type="button" data-filter={kind} aria-pressed="false">{VIDEO_LABEL[kind]}<small>{allVideos.filter((v) => v.kind === kind).length}</small></button>)}
-    </div>}
-    <div class="ps-video-cards">{allVideos.map(({ kind, room, ...v }) => <div data-kind={kind} class:list={[{ 'is-wide': !v.portrait }]}><VideoCard {...v} /></div>)}</div>
-  </section>
       </details>
       <details class="ps-overview-record" id="panel-details"><summary>Additional technical details &amp; warranty</summary>
       {!details.length && <section class="ps-section"><p class="ps-empty">Sizes, test results, materials and warranty details appear here once their records are confirmed.</p></section>}
@@ -619,7 +590,7 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
             {t.scope.length > 0 && <div class="ps-brief"><h4>Recorded scope</h4><ul>{t.scope.map(item => <li>{item}</li>)}</ul></div>}
             {t.exclusions.length > 0 && <div class="ps-brief"><h4>Not included in our scope</h4><ul>{t.exclusions.map(item => <li>{item}</li>)}</ul></div>}
             {t.hasLayout && <p class="ps-small"><a href="#layout">View the recorded room dimensions and layout plan →</a></p>}
-            {t.designVideos && <p class="ps-small"><a href="#panel-videos">View the design concept videos →</a></p>}
+            {t.videos.length > 0 && <div class="ps-trade-block"><h4>{t.key === 'planning-design' ? 'Design and planning videos' : 'Stage videos'}</h4><div class="ps-video-cards">{t.videos.map(({kind,stageHint,...v}) => <div class:list={[{'is-wide':!v.portrait}]}><VideoCard {...v} /></div>)}</div></div>}
             {t.updates.length > 0 && <div class="ps-trade-block"><h4>Site progress</h4><ol class="ps-journey">{t.updates.map(u => <li class:list={{planned:u.planned}}>
               {u.label && <time datetime={u.date || undefined}>{u.label}</time>}
               <h3>{u.planned && 'Planned: '}{u.title}{u.room && <small> · {u.room}</small>}</h3>
@@ -699,13 +670,15 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
     var open = function () {
       var id = location.hash.length > 1 ? decodeURIComponent(location.hash.slice(1)) : '';
       if (id === 'panel-work-stages') id = 'panel-planning-design';
+      if (['panel-photos','bathroom-journeys','panel-videos','videos'].includes(id)) id = 'final-results';
+      if (id === 'before-after') id = 'panel-planning-design';
       if (id.indexOf('trade-') === 0) id = 'panel-' + id.slice(6);
       var el = document.getElementById(id); if (!el || !root.contains(el)) return;
       for (var p = el.closest('[data-panel]'); p; p = p.parentElement.closest('[data-panel]')) { var t = document.getElementById(p.getAttribute('aria-labelledby')); if (t) select(t); }
       for (var d = el.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
       var current = root.querySelector('.ps-tabbar [aria-selected="true"]');
       if (current) { var row = current.parentElement; row.scrollLeft = current.offsetLeft - row.clientWidth / 2 + current.offsetWidth / 2; }
-      if (el.closest('.ps-overview-record')) el.scrollIntoView(); else root.scrollIntoView();
+      if (el.closest('.ps-overview-record') || id === 'final-results') el.scrollIntoView(); else root.scrollIntoView();
     };
     open(); addEventListener('hashchange', open);
     root.querySelectorAll('[data-filters]').forEach(function (filters) {
@@ -1023,6 +996,7 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
 
   .ps-stage-intro { margin-bottom: .9rem; }
   .ps-stage-intro a, .ps-trades a { color: var(--sage-deep); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
+  #final-results { scroll-margin-top: 160px; }
   .ps-overview-records { max-width: 900px; margin: 1rem auto; padding: 0 clamp(1rem, 5vw, 4rem) 1rem; }
   .ps-overview-records > h2 { margin-bottom: .8rem; }
   .ps-overview-record { margin-bottom: .75rem; border: 1px solid var(--cream-deep); border-radius: 10px; background: #fff; scroll-margin-top: 160px; }
