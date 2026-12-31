@@ -238,9 +238,12 @@ const tradeTabs = tradeDefinitions.map(t => {
   const videos = allVideos.filter(v => {
     if (v.kind === 'finished' || v.kind === 'review') return false;
     if (v.kind === 'design') return t.key === 'planning-design';
-    const stage = v.stageHint;
-    const knownStage = tradeDefinitions.some(d => d.match?.test(stage.replace(/_/g, ' ')));
-    return tradeMatch(t.key, knownStage ? stage : v.title);
+    // Each video has one unique player ID. Use a single clear trade, or Other
+    // for mixed or unclassified progress videos; do not duplicate the player.
+    const matches = (value: string) => tradeDefinitions.filter(d => d.match?.test(value.replace(/_/g, ' ')));
+    const byTitle = matches(v.title), byCover = matches(v.stageHint);
+    const key = byTitle.length === 1 ? byTitle[0].key : byTitle.length === 0 && byCover.length === 1 ? byCover[0].key : 'other';
+    return t.key === key;
   });
   const inspections = tests.filter(test => tradeMatch(t.key, test.test_type));
   const materials = project.specifications.filter(item => tradeMatch(t.key, [item.category, item.item_name].join(' ')));
@@ -325,6 +328,20 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
           {!cover && <p class="ps-empty">{ongoing ? 'Site photographs will appear here as they are approved.' : 'Photographs of this project are not published yet.'}</p>}
         </div>
       </section>
+    <section class="ps-section ps-room-gallery" id="final-results">
+      <h2>Final results</h2>
+      {ongoing && <p class="ps-lead">This project is in progress. Only photographs and videos recorded as finished are shown here.</p>}
+      {!finalPhotos.length && !overviewVideos.some(v => v.kind === 'finished') && <p class="ps-empty">Finished bathroom photographs and videos are not published yet.</p>}
+      {finalPhotoGroups.map(group => <div class="ps-room-substage" data-zoom-scope>
+        {finalPhotoGroups.length > 1 && <h3>{group.label}</h3>}
+        {photoBatches(group.photos).map((batch, bi) => {
+          const gallery = <div class="ps-photos">{batch.map(p => <a href={p.image_url} data-zoom data-caption={caption(p) || group.label}><img src={p.variants?.medium ?? p.image_url} srcset={srcset(p)} sizes="(max-width: 600px) 50vw, 280px" width={p.width ?? 480} height={p.height ?? 360} alt={p.caption || project.title + ', ' + group.label} loading="lazy" decoding="async" />{caption(p) && <span>{caption(p)}</span>}</a>)}</div>;
+          return bi === 0 ? gallery : <details class="ps-room-batch"><summary>More finished photographs</summary>{gallery}</details>;
+        })}
+      </div>)}
+      {overviewVideos.filter(v=>v.kind === 'finished').length > 0 && <div class="ps-trade-block"><h3>Finished bathroom videos</h3><div class="ps-video-cards">{overviewVideos.filter(v=>v.kind === 'finished').map(({kind,stageHint,...v}) => <div class:list={[{'is-wide':!v.portrait}]}><VideoCard {...v} /></div>)}</div></div>}
+      {overviewVideos.filter(v=>v.kind === 'review').length > 0 && <div class="ps-trade-block"><h3>Client review videos</h3><div class="ps-video-cards">{overviewVideos.filter(v=>v.kind === 'review').map(({kind,stageHint,...v}) => <div class:list={[{'is-wide':!v.portrait}]}><VideoCard {...v} /></div>)}</div></div>}
+    </section>
   {(project.story || project.client_requirements) && (
     <section class="ps-section" id="story">
       <h2>Project highlights</h2>
@@ -390,20 +407,6 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
       </div>
     </section>
   )}
-    <section class="ps-section ps-room-gallery" id="final-results">
-      <h2>Final results</h2>
-      {ongoing && <p class="ps-lead">This project is in progress. Only photographs and videos recorded as finished are shown here.</p>}
-      {!finalPhotos.length && !overviewVideos.some(v => v.kind === 'finished') && <p class="ps-empty">Finished bathroom photographs and videos are not published yet.</p>}
-      {finalPhotoGroups.map(group => <div class="ps-room-substage" data-zoom-scope>
-        {finalPhotoGroups.length > 1 && <h3>{group.label}</h3>}
-        {photoBatches(group.photos).map((batch, bi) => {
-          const gallery = <div class="ps-photos">{batch.map(p => <a href={p.image_url} data-zoom data-caption={caption(p) || group.label}><img src={p.variants?.medium ?? p.image_url} srcset={srcset(p)} sizes="(max-width: 600px) 50vw, 280px" width={p.width ?? 480} height={p.height ?? 360} alt={p.caption || project.title + ', ' + group.label} loading="lazy" decoding="async" />{caption(p) && <span>{caption(p)}</span>}</a>)}</div>;
-          return bi === 0 ? gallery : <details class="ps-room-batch"><summary>More finished photographs</summary>{gallery}</details>;
-        })}
-      </div>)}
-      {overviewVideos.filter(v=>v.kind === 'finished').length > 0 && <div class="ps-trade-block"><h3>Finished bathroom videos</h3><div class="ps-video-cards">{overviewVideos.filter(v=>v.kind === 'finished').map(({kind,stageHint,...v}) => <div class:list={[{'is-wide':!v.portrait}]}><VideoCard {...v} /></div>)}</div></div>}
-      {overviewVideos.filter(v=>v.kind === 'review').length > 0 && <div class="ps-trade-block"><h3>Client review videos</h3><div class="ps-video-cards">{overviewVideos.filter(v=>v.kind === 'review').map(({kind,stageHint,...v}) => <div class:list={[{'is-wide':!v.portrait}]}><VideoCard {...v} /></div>)}</div></div>}
-    </section>
     <div class="ps-overview-records">
       <h2>Project records</h2>
       <details class="ps-overview-record" id="panel-progress"><summary>Full progress timeline</summary>
@@ -423,7 +426,7 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
               <h3>{u.title}{u.room && <small> · {u.room}</small>}</h3>
               {u.note && <p>{u.note}</p>}
               {(u.issue || u.fix) && <div class="ps-callout"><div class="ps-callout-title">What we found and how we handled it</div>{u.issue && <p><strong>Found:</strong> {u.issue}</p>}{u.fix && <p><strong>Solution:</strong> {u.fix}</p>}</div>}
-              <p class="ps-small">{u.photos.length > 0 && 'See the relevant work-stage tab for site photographs.'}</p>
+              {u.photos.length > 0 && <p class="ps-small">See the relevant work-stage tab for site photographs.</p>}
             </li>
           ))}</ol>;
           return part ? <details class="ps-more"><summary>Show {rows.length} {ongoing ? 'earlier' : 'more'} {rows.length === 1 ? 'update' : 'updates'}</summary>{list}</details> : list;
@@ -993,6 +996,7 @@ const description = project.seo_description || `${ongoing ? 'Ongoing' : 'Complet
 
   .ps-stage-intro { margin-bottom: .9rem; }
   .ps-stage-intro a, .ps-trades a { color: var(--sage-deep); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
+  #final-results { scroll-margin-top: 160px; }
   .ps-overview-records { max-width: 900px; margin: 1rem auto; padding: 0 clamp(1rem, 5vw, 4rem) 1rem; }
   .ps-overview-records > h2 { margin-bottom: .8rem; }
   .ps-overview-record { margin-bottom: .75rem; border: 1px solid var(--cream-deep); border-radius: 10px; background: #fff; scroll-margin-top: 160px; }
