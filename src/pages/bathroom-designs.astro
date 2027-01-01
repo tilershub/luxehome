@@ -40,14 +40,15 @@ const faqs = [
   { q: 'How much does a designed bathroom cost in Sri Lanka?', a: 'Our average complete bathroom project price is LKR 1.5 million. Your actual quotation depends on size, layout changes and selected fixtures.' },
 ];
 
-const guides = posts.slice(0, 6);
+const planningGuide = posts.find((p) => p.slug === 'bathroom-design-sri-lanka');
+const guides = posts.filter((p) => p.slug !== 'bathroom-design-sri-lanka').slice(0, 6);
 const canonicalPath = '/bathroom-designs';
 const crumbLd = JSON.stringify({ '@context': 'https://schema.org', ...breadcrumbSchema([{ name: 'Home', path: '/' }, { name: 'Bathroom designs', path: canonicalPath }]) });
 const faqLd = JSON.stringify({ '@context': 'https://schema.org', ...faqSchema(faqs) });
 ---
 <LuxeLayout
-  title="Bathroom Designs & Ideas in Sri Lanka | BathSpace by LUXEhome"
-  description="Modern bathroom designs and ideas for Sri Lankan homes: walk-in showers, small bathrooms, wet and dry separation, tiles and real finished bathrooms."
+  title="Bathroom Designs in Sri Lanka | BathSpace by LUXEhome"
+  description="Explore modern bathroom designs, practical layouts, premium finishes and real Sri Lankan renovation projects. Plan your bathroom with BathSpace."
   ogImage="/images/designs/pichcha/pichcha-cover-v2.webp"
   ogImageAlt="Modern bathroom design with freestanding bath and timber vanity"
 >
@@ -58,7 +59,7 @@ const faqLd = JSON.stringify({ '@context': 'https://schema.org', ...faqSchema(fa
     <section class="bd-hero" aria-labelledby="bd-title">
       <div class="bd-inner">
         <p class="bd-kicker">BathSpace by LUXEhome · Bathroom designs</p>
-        <h1 id="bd-title">Bathroom designs for <em>Sri Lankan homes.</em></h1>
+        <h1 id="bd-title">Bathroom Design Ideas for <em>Sri Lankan Homes</em></h1>
         <p class="bd-lead">Ideas, layouts and finished bathrooms from our design team — from compact apartment bathrooms to master bathrooms with a freestanding bath. Every design is planned for Sri Lanka’s climate, water supply and the way families actually use the room.</p>
         <div class="bd-actions">
           <a class="bd-primary" href="/book-site-inspection?utm_source=website&utm_medium=internal&utm_campaign=bathroom_designs">Get a design for my bathroom</a>
@@ -118,12 +119,13 @@ const faqLd = JSON.stringify({ '@context': 'https://schema.org', ...faqSchema(fa
       </div>
     </section>
 
-    {guides.length > 0 && (
+    {(planningGuide || guides.length > 0) && (
       <section class="bd-section bd-guides" aria-labelledby="bd-guides-title">
         <div class="bd-inner">
           <p class="bd-kicker">Guides</p>
           <h2 id="bd-guides-title">Bathroom planning guides.</h2>
           <ul>
+            {planningGuide && <li><a href="/blog/bathroom-design-sri-lanka">Learn how to plan your bathroom layout and materials.</a></li>}
             {guides.map((g) => <li><a href={`/blog/${g.slug}`}>{g.title}</a></li>)}
           </ul>
         </div>
