@@ -4,13 +4,13 @@ import RenovationFAQ from '../components/luxe/RenovationFAQ.astro';
 import { RENOVATION_SCOPE_FAQ } from '../lib/luxe-pages';
 import LuxeLayout from '../layouts/LuxeLayout.astro';
 import KeyHighlights from '../components/luxe/KeyHighlights.astro';
-import { PROJECT_INITIATION, BUILD_STAGES, WHY_LUXEHOME, WARRANTY_SCHEDULE } from '../lib/luxe-config';
+import { PROJECT_INITIATION, BUILD_STAGES, WHY_LUXEHOME, COVER, WARRANTY_SUMMARY, WARRANTY_SCHEDULE } from '../lib/luxe-config';
 
 const highlights = [
   { value: String(BUILD_STAGES.length), title: 'Documented stages', copy: 'From consultation to handover, every project follows the same system.' },
-  { value: '24–48 hrs', title: 'Flood test', copy: 'Waterproofing is proven before a single tile is laid.' },
+  { value: '24–48 hrs', title: 'Flood test', copy: 'We check for leaks before tiling begins.' },
   { value: String(WHY_LUXEHOME.length), title: 'Quality commitments', copy: 'Planning, drawings, workmanship, inspection and warranty.' },
-  { value: WARRANTY_SCHEDULE[0].period, title: 'Workmanship warranty', copy: 'BathSpace by LUXEhome installation workmanship, documented from handover.' },
+  { value: COVER.workmanship, title: 'Workmanship warranty', copy: 'BathSpace by LUXEhome installation workmanship, documented from handover.' },
 ];
 ---
 
@@ -69,8 +69,8 @@ const highlights = [
   <section class="hb-warranty lxr">
     <div>
       <p class="hb-kicker">Warranty &amp; aftercare</p>
-      <h2>One clear workmanship promise.</h2>
-      <p>BathSpace by LUXEhome workmanship is covered for 24 months from handover. Product and supplier warranties remain separate and follow their own written terms.</p>
+      <h2>Your cover after handover.</h2>
+      <p>{WARRANTY_SUMMARY} Product and supplier warranties remain separate and follow their own written terms.</p>
     </div>
     <dl>
       {WARRANTY_SCHEDULE.map((w) => (

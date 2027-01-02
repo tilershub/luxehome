@@ -183,7 +183,7 @@ export const PROJECT_INITIATION = {
   amount: SITE_VISIT_AMOUNT,
   title: 'Site visit, layout & quotation',
   copy: `The ${SITE_VISIT_PRICE} site visit includes measurements, a layout plan and a renovation quotation.`,
-  design: '3D design is included at no extra charge after you confirm the renovation with BathSpace.',
+  design: 'After you confirm your renovation, BathSpace includes a 3D design and a video walkthrough at no extra charge.',
   includes: ['Site visit and measurements', 'Layout plan', 'Renovation quotation'],
   multipleBathrooms: 'Tell us about all the bathrooms when you enquire so we can confirm the visit scope with you.',
 } as const;
@@ -200,7 +200,7 @@ export const BUILD_STAGES: Array<{
   },
   {
     n: '02', title: 'Design & Planning',
-    lead: 'Once you confirm the renovation, we create the 3D design at no extra charge and prepare the technical drawings, including:',
+    lead: 'After confirmation, we include a free 3D design and video walkthrough. We also prepare the following technical drawings and schedules.',
     points: ['Plumbing layout', 'Electrical layout', 'Tile layout', 'Ceiling layout', 'Material schedule'],
     close: 'Everything is finalised before construction starts.',
   },
@@ -223,12 +223,12 @@ export const BUILD_STAGES: Array<{
     n: '06', title: 'Plumbing & Electrical',
     lead: 'Hidden systems are installed before surfaces are closed. Including:',
     points: ['Water supply', 'Drainage', 'Hot water lines', 'Electrical wiring', 'Lighting preparation', 'Exhaust preparation'],
-    close: 'Every system is pressure tested before proceeding.',
+    close: 'We pressure-test the water supply lines before concealing them.',
   },
   {
     n: '07', title: 'Premium Waterproofing',
-    lead: 'The most critical stage of the project. Our waterproofing system includes:',
-    points: ['Surface preparation', 'Corner reinforcement', 'Pipe penetration sealing', 'Multiple waterproof coats', 'Reinforcement mesh', '24–48 hour flood test'],
+    lead: 'We prepare the floor, walls and junctions before applying the two-component waterproofing system.',
+    points: ['Inspect edges and form a smooth curve with construction grout where walls meet the floor', 'Reinforce areas prone to cracking with fibre mesh', 'Seal around pipe penetrations', 'Apply two-component waterproofing to the floor and up the walls to 1 metre in dry areas and 7 feet in wet areas', 'Carry out a 24–48 hour flood test'],
     close: 'Only after passing the flood test does tiling begin.',
   },
   {
@@ -276,8 +276,12 @@ export const WHY_LUXEHOME = [
 
 /** LUXEhome's workmanship promise is kept separate from third-party product
     and supplier warranties. These labels are the public single source of truth. */
+export const COVER = { plumbing: '10 years', waterproofing: '10 years', workmanship: '3 years' } as const;
+export const WARRANTY_SUMMARY = `BathSpace covers plumbing work for ${COVER.plumbing}, waterproofing for ${COVER.waterproofing} and overall workmanship for ${COVER.workmanship} from documented handover.`;
 export const WARRANTY_SCHEDULE: Array<{ item: string; period: string }> = [
-  { item: 'BathSpace by LUXEhome workmanship', period: '24 months' },
+  { item: 'Overall BathSpace workmanship', period: COVER.workmanship },
+  { item: 'Plumbing work', period: COVER.plumbing },
+  { item: 'Waterproofing', period: COVER.waterproofing },
   { item: 'Handover snag review',    period: '30 days' },
   { item: 'Product warranties',      period: 'Manufacturer terms' },
   { item: 'Supplier-backed systems', period: 'Written per project' },

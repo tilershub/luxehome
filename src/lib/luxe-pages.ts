@@ -1,4 +1,4 @@
-import { PROJECT_INITIATION, SITE_VISIT_PRICE } from './luxe-config';
+import { COVER, WARRANTY_SUMMARY, PROJECT_INITIATION, SITE_VISIT_PRICE } from './luxe-config';
 
 export interface PublicInfoPage {
   slug: string; eyebrow: string; title: string; lead: string;
@@ -26,7 +26,7 @@ export const PROJECT_INITIATION_FAQ: Array<{ title: string; copy: string }> = [
   { title: 'When is the 3D design prepared?', copy: `${PROJECT_INITIATION.design} We do not offer it as a standalone service.` },
   { title: 'Can we discuss the budget first?', copy: 'Yes. We discuss your requirements and an initial investment range before you book a site visit. Our average project price is LKR 1.5 million; the actual quotation depends on the site, scope and finishes.' },
   { title: 'What if the project has several bathrooms?', copy: PROJECT_INITIATION.multipleBathrooms },
-  { title: 'How are quality and warranties protected?', copy: 'The proposal records materials, brands, scope and applicable warranties. Plumbing pressure testing, waterproofing flood testing and final inspection are checked before handover. BathSpace workmanship is covered for 24 months, with a 30-day snagging review; manufacturer and supplier warranties follow their separate written terms.' },
+  { title: 'What does the BathSpace warranty cover?', copy: `${WARRANTY_SUMMARY} We pressure-test water supply lines before concealment and flood-test waterproofing before tiling. Product warranties follow the manufacturer’s terms.` },
 ];
 
 export const PUBLIC_INFO_PAGES: PublicInfoPage[] = [
@@ -51,12 +51,14 @@ export const PUBLIC_INFO_PAGES: PublicInfoPage[] = [
     slug: 'warranty-aftercare',
     eyebrow: 'Warranty & aftercare',
     title: 'Our responsibility continues after handover.',
-    lead: 'Our standard workmanship baseline is 24 months from documented handover. Longer plumbing or waterproofing cover applies only when specified in your accepted project proposal or handover warranty schedule. Product and supplier warranties follow their own written terms.',
+    lead: `${WARRANTY_SUMMARY} Your project documents identify the work covered and the handover date.`,
     cards: [
-      { title: '24-month workmanship warranty', copy: 'Covers eligible defects in BathSpace by LUXEhome waterproofing, internal plumbing, bathroom electrical connections, tiling, ceiling and fixture-installation workmanship within the agreed written scope.' },
-      { title: '30-day handover review', copy: 'Report completion or snagging items during the first 30 days so they can be assessed and corrected where covered. This review does not shorten the 24-month workmanship period.' },
+      { title: `Plumbing · ${COVER.plumbing}`, copy: 'We pressure-test water supply lines before covering them. The plumbing warranty covers defects in the plumbing work BathSpace carries out within your agreed scope.' },
+      { title: `Waterproofing · ${COVER.waterproofing}`, copy: 'We reinforce vulnerable junctions and flood-test the waterproofing before tiling. The warranty covers defects in the waterproofing work BathSpace carries out.' },
+      { title: `Overall workmanship · ${COVER.workmanship}`, copy: 'This covers workmanship across the agreed renovation, including tiling, ceiling work, bathroom electrical connections and fixture installation. The longer plumbing and waterproofing periods still apply.' },
+      { title: '30-day handover review', copy: 'Report completion or snagging items during the first 30 days so they can be assessed and corrected where covered. This review does not shorten your warranty periods.' },
       { title: 'Product warranties', copy: 'Bathware, tapware, lights, accessories and other supplied products follow the selected manufacturer’s written warranty, supported by the available invoice or warranty card.' },
-      { title: 'Supplier-backed systems', copy: 'A longer or category-specific warranty applies when it is expressly recorded in the accepted BathSpace project proposal or handover warranty schedule. Where the longer cover is supplier-backed, the supplier’s registration and written terms also apply.' },
+      { title: 'Supplier-backed systems', copy: 'Any separate supplier cover follows the registration requirements and written terms of that supplier.' },
       { title: 'If something goes wrong', copy: 'Send the project reference, photos or video and a clear description through WhatsApp, and provide reasonable access for assessment.' },
       { title: 'Our response', copy: 'We assess whether the concern is covered, arrange an inspection when necessary and document the agreed resolution.' },
     ],
@@ -68,16 +70,18 @@ export const PUBLIC_INFO_PAGES: PublicInfoPage[] = [
     slug: 'warranty-terms',
     eyebrow: 'Legal',
     title: 'Warranty terms.',
-    lead: 'The general BathSpace workmanship baseline is 24 months from documented handover, except where a signed project-specific warranty schedule provides longer cover. Manufacturer and supplier warranties are separate and follow their written terms.',
+    lead: `${WARRANTY_SUMMARY} These warranties cover eligible defects in work carried out by BathSpace within the agreed scope.`,
     cards: [
-      { title: 'Workmanship cover · 24 months', copy: 'Covers eligible defects caused by BathSpace by LUXEhome workmanship within the agreed written construction scope. The period begins on the documented handover date.' },
-      { title: 'Handover review · 30 days', copy: 'Completion and snagging items should be reported during the first 30 days. This review is additional aftercare and does not reduce the 24-month workmanship period.' },
+      { title: `Plumbing work · ${COVER.plumbing}`, copy: 'Covers defects in plumbing work carried out by BathSpace within the agreed project scope.' },
+      { title: `Waterproofing · ${COVER.waterproofing}`, copy: 'Covers defects in waterproofing work carried out by BathSpace within the agreed project scope.' },
+      { title: `Overall workmanship · ${COVER.workmanship}`, copy: 'Covers eligible workmanship defects across the agreed renovation. All periods begin on the documented handover date. The longer plumbing and waterproofing warranties run from that same date.' },
+      { title: 'Handover review · 30 days', copy: 'Completion and snagging items should be reported during the first 30 days. This review is additional aftercare and does not reduce any warranty period.' },
       { title: 'Manufacturer product cover', copy: 'Manufacturing defects in bathware, tapware, lighting, accessories and other products are handled under the selected manufacturer’s terms, exclusions and proof-of-purchase requirements.' },
-      { title: 'Supplier-backed system cover', copy: 'Longer or category-specific cover applies when expressly recorded in the accepted project agreement or issued handover warranty schedule. If that cover is provided by a supplier, it is subject to the supplier’s written registration and terms.' },
+      { title: 'Supplier-backed system cover', copy: 'Any additional supplier warranty follows that supplier’s written terms and registration requirements.' },
       { title: 'Client-supplied products', copy: 'BathSpace by LUXEhome covers only its eligible installation workmanship. The client or original supplier remains responsible for defects in client-supplied products.' },
       { title: 'Not covered', copy: 'Misuse, accidental damage, normal wear, routine maintenance or cosmetic discolouration, blockages arising after handover, abnormal water pressure or water quality, building movement, third-party alteration and matters outside the written scope are not covered.' },
       { title: 'Reporting and assessment', copy: 'Provide the project reference, clear evidence and reasonable site access. BathSpace by LUXEhome will assess the cause and confirm whether repair is covered before work is arranged.' },
-      { title: 'Effective policy', copy: 'This page describes the general workmanship baseline for proposals issued on or after 8 August 2026. Any specific, longer warranty expressly agreed in a client’s accepted proposal or issued handover certificate remains valid for that project. Earlier accepted agreements retain their own written warranty schedules.' },
+      { title: 'Your project documents', copy: 'This page describes the current BathSpace offer. For an existing project, refer to the warranty schedule in your accepted agreement or handover certificate. Existing commitments remain unchanged.' },
     ],
   },
   {

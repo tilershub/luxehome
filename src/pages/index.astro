@@ -4,7 +4,7 @@ export const prerender = true;
 import LuxeLayout from '../layouts/LuxeLayout.astro';
 import RenovationFAQ from '../components/luxe/RenovationFAQ.astro';
 import { PROJECT_INITIATION_FAQ, SCOPE_GUIDE_URL } from '../lib/luxe-pages';
-import { PROJECT_INITIATION, WARRANTY_SCHEDULE, waLink } from '../lib/luxe-config';
+import { PROJECT_INITIATION, COVER, WARRANTY_SUMMARY, waLink } from '../lib/luxe-config';
 import { renovationServiceSchema, siteVisitServiceSchema, jsonLd } from '../lib/seo';
 
 const steps = [
@@ -14,7 +14,7 @@ const steps = [
   ['04','Test before covering','Pressure-test plumbing and flood-test waterproofing before tiling; correct issues before moving forward.'],
   ['05','Finish and hand over','Install tiles, bathware, vanity, glass, ceiling and lighting. Inspect, clean and hand over with documentation.'],
 ];
-const inclusions = ['Custom layout & 3D design','Demolition & civil work','Plumbing & pressure testing','Electrical work','Waterproofing & flood testing','Wall & floor tiles','Bathware & accessories','Vanity, washbasin & mirror','Shower glass partition','Ceiling & lighting','Installation & finishing','Final inspection & handover'];
+const inclusions = ['Custom layout, 3D design & video walkthrough','Demolition & civil work','Plumbing & pressure testing','Electrical work','Waterproofing & flood testing','Wall & floor tiles','Bathware & accessories','Vanity, washbasin & mirror','Shower glass partition','Ceiling & lighting','Installation & finishing','Final inspection & handover'];
 const brands = [
   ['Rocell','Tiles & surfaces'],
   ['Swiss Bathware','Bathware & fittings'],
@@ -25,37 +25,81 @@ const brands = [
 ];
 const homeFaq = [
   {title:'What if hidden damage or extra work is discovered?',copy:'We explain the finding, the proposed solution, and any effect on cost or timing. Changes to the agreed scope require written approval before additional work proceeds.'},
-  {title:'Who is responsible if something goes wrong after handover?',copy:'Our standard workmanship warranty is 24 months from documented handover, with a 30-day snag review. Longer system cover applies where written into the project agreement; product warranties follow manufacturer terms.'},
+  {title:'Who is responsible if something goes wrong after handover?',copy:`${WARRANTY_SUMMARY} We also offer a 30-day snag review. Products carry separate manufacturer warranties.`},
   {title:'Can you renovate my home while I live overseas?',copy:'Yes, subject to project location and site access. We agree communication, progress photographs, approvals and local representation before work starts.'},
   ...PROJECT_INITIATION_FAQ.slice(0,2)
 ];
 const consult = waLink('Hi BathSpace, I would like to discuss my bathroom renovation. My property is in: ');
 ---
-<LuxeLayout title="Bathroom Renovation in Sri Lanka | BathSpace by LUXEhome" description="Discover complete bathroom renovation by BathSpace. Explore real projects, technical construction, quality testing and what an average LKR 1.5 million renovation includes." viewContent={{content_name:'BathSpace complete bathroom renovation service',content_category:'Premium bathroom renovation',content_type:'service'}}>
+<LuxeLayout title="Bathroom Renovation in Sri Lanka | BathSpace by LUXEhome" description="Bathroom renovation in Sri Lanka with free 3D design after confirmation, 10-year plumbing and waterproofing warranties and 3-year workmanship cover." viewContent={{content_name:'BathSpace complete bathroom renovation service',content_category:'Premium bathroom renovation',content_type:'service'}}>
   <script is:inline type="application/ld+json" set:html={jsonLd(renovationServiceSchema, siteVisitServiceSchema)} slot="head"></script>
   <section class="hero wrap" aria-labelledby="home-title">
     <div class="hero-copy">
       <p class="eyebrow">BathSpace by LUXEhome · Sri Lanka</p>
-      <h1 id="home-title">Transform your bathroom.<br/><em>Without the renovation headaches.</em></h1>
-      <p class="intro">Complete bathroom renovation in Sri Lanka. One team manages the design, materials, construction and quality checks through to handover.</p>
+      <h1 id="home-title">See your bathroom in 3D.<br/><em>Know what’s behind the tiles.</em></h1>
+      <p class="intro">Complete bathroom renovation in Sri Lanka, with one professional team responsible for the design, installation and aftercare.</p>
       <div class="actions" id="home-projects">
         <a class="primary" href="/projects#pj-completed-title" data-funnel="explore_projects">Completed Projects <span aria-hidden="true">→</span></a>
-        <a class="secondary" href="#investment" data-funnel="explore_pricing">Renovation costs</a>
+        <a class="secondary" href="#our-difference">What’s included</a>
       </div>
-      <div class="trust"><span>Custom design</span><span>Pressure-tested plumbing</span><span>Flood-tested waterproofing</span></div><a class="free-chat" href={consult} data-contact-placement="home_hero" target="_blank" rel="noopener noreferrer">Have a question? Chat with us for free →</a>
+      <a class="free-chat" href={consult} data-contact-placement="home_hero" target="_blank" rel="noopener noreferrer">Have a question? Chat with us for free →</a>
     </div>
   </section>
-  <section class="wrap budget-quick" aria-label="Average renovation investment">
-    <div><span class="eyebrow">Plan your investment</span><strong>LKR 1.5 million</strong><p>Average complete bathroom renovation price. Every project is individually quoted.</p></div>
-    <a href="#investment" class="secondary" data-funnel="explore_pricing">See what is included →</a>
+  <section id="our-difference" class="assurance" aria-labelledby="cover-title">
+    <div class="wrap">
+      <h2 id="cover-title" class="eyebrow">Your BathSpace warranties</h2>
+      <div class="cover-grid">
+        <article>
+          <strong>{COVER.plumbing}</strong>
+          <div><h3>Plumbing</h3><p>We pressure-test the water supply lines to check for leaks before we close the walls.</p></div>
+        </article>
+        <article>
+          <strong>{COVER.waterproofing}</strong>
+          <div><h3>Waterproofing</h3><p>We flood-test the waterproofing for 24–48 hours. Tiling starts only after the test passes.</p></div>
+        </article>
+        <article>
+          <strong>{COVER.workmanship}</strong>
+          <div><h3>Overall workmanship</h3><p>BathSpace stands behind the complete renovation, from tile fixing to the installation of your fittings.</p></div>
+        </article>
+      </div>
+      <p class="terms">Cover starts at documented handover and applies to the agreed work. Products carry separate manufacturer warranties. <a href="/warranty-terms">Read the warranty terms →</a></p>
+    </div>
   </section>
-  <details class="wrap sinhala-summary" lang="si"><summary>සිංහලෙන් කෙටි විස්තරයක්</summary><p>BathSpace මඟින් නාන කාමර සැලසුම් කිරීමේ සිට ඉදිකිරීම් සහ අවසන් භාරදීම දක්වා සම්පූර්ණ සේවාවක් ලබා දෙන්නෙමු. නාන කාමර අලුත්වැඩියාවක සාමාන්‍ය මිල රු. ලක්ෂ 15කි. අවසන් මිල ප්‍රමාණය, තෝරාගන්නා ද්‍රව්‍ය සහ වැඩ විෂය පථය අනුව වෙනස් වේ. මුල් දුරකථන හෝ WhatsApp සාකච්ඡාව නොමිලේ.</p><a href={consult} data-contact-placement="home_sinhala" target="_blank" rel="noopener noreferrer">WhatsApp මඟින් විමසන්න →</a></details>
-  <section id="our-difference" class="tinted section">
-    <div class="wrap"><p class="eyebrow">Why BathSpace</p><h2>Not just a beautiful finish.<br/><em>A better-built bathroom.</em></h2><p class="intro">An outdated bathroom, recurring leaks, unclear quotations or the stress of managing separate trades? We plan the complete room, including what will be hidden behind the tiles.</p>
-    <div class="problem-grid"><article><h3>Outdated layout or finishes?</h3><p>Measured layouts and a coordinated design for the actual room, not a one-size-fits-all package.</p></article><article><h3>Worried about leaks?</h3><p>Specify water supply, drainage and waterproofing systems together; test before covering them.</p></article><article><h3>Afraid of surprise costs?</h3><p>Written scope, named materials, exclusions and approval of additional work before proceeding.</p></article><article><h3>Too many contractors?</h3><p>One responsible project team coordinating the agreed trades, procurement and handover.</p></article></div>
-    <p class="note">Standard workmanship warranty: {WARRANTY_SCHEDULE[0].period} from documented handover; 30-day snag review. Longer system cover applies when written into the accepted proposal. Product warranties follow manufacturer terms.</p><div class="quality-proof"><strong>Real project evidence</strong><p>Nawala: two-day waterproofing flood test passed. Naiwala: pressure testing documented across five new bathrooms; individual results are awaiting confirmation. Flood testing has also been recorded for four bathrooms. See the recorded construction stages, rather than relying on a promise alone.</p><a href="/projects/nawala-complete-bathroom-renovation">Nawala test record →</a> <a href="/projects/naiwala-five-bathroom-construction">Naiwala test record →</a></div>
-    <a class="text-link" href="/how-we-build">Discover our construction standards →</a> <a class="text-link" href="/warranty-aftercare">Warranty &amp; aftercare →</a></div>
+  <section class="wrap section benefits" aria-labelledby="benefit-title">
+    <p class="eyebrow">What’s included</p>
+    <h2 id="benefit-title">From the first drawing<br/><em>to the final inspection.</em></h2>
+    <div class="benefit-grid">
+      <div>
+        <h3>Free 3D design and video walkthrough</h3>
+        <p>Once you confirm your renovation, we show you the proposed bathroom in 3D at no extra charge. Walk through the layout on video and review the shower space, vanity position and finishes before construction.</p>
+        <h3>One team of specialist tradespeople</h3>
+        <p>Your project manager coordinates the plumbers, electricians, tilers and installers. Our team checks each stage before the next trade starts, so you have one point of contact throughout.</p>
+        <a class="text-link" href="/how-we-build">See how we build →</a>
+      </div>
+      <article class="water-detail">
+        <h3>How we protect your bathroom from leaks</h3>
+        <ol>
+          <li>We inspect the edges and use construction grout to form a smooth curve where the floor meets the walls.</li>
+          <li>We reinforce areas prone to cracking with fibre mesh and seal around pipe openings.</li>
+          <li>We apply two-component waterproofing across the floor and up the walls, including the dry areas.</li>
+        </ol>
+        <dl class="heights">
+          <div><dt>Dry area walls</dt><dd>1 metre</dd></div>
+          <div><dt>Wet area walls</dt><dd>7 feet</dd></div>
+        </dl>
+      </article>
+    </div>
+    <div class="quality-proof"><strong>Test records from our sites</strong><p>Nawala: two-day waterproofing flood test passed. Naiwala: pressure testing documented across five new bathrooms; individual results are awaiting confirmation. Flood testing has also been recorded for four bathrooms. </p><a href="/projects/nawala-complete-bathroom-renovation">Nawala test record →</a> <a href="/projects/naiwala-five-bathroom-construction">Naiwala test record →</a></div>
+    <div class="value-links">
+      <a class="secondary" href="/warranty-aftercare">Warranty &amp; aftercare</a>
+      <a class="primary" href="#investment" data-funnel="explore_pricing">See renovation costs ↓</a>
+    </div>
   </section>
+  <details class="wrap sinhala-summary" lang="si"><summary>සිංහලෙන් කෙටි විස්තරයක්</summary><p>BathSpace වෙතින් ජලනළ වැඩ සඳහා වසර 10ක, ජල කාන්දු වැළැක්වීමේ කටයුතු සඳහා වසර 10ක සහ සමස්ත වැඩවල ගුණාත්මකභාවය සඳහා වසර 3ක වගකීමක් ලබා දෙමු. ව්‍යාපෘතිය තහවුරු කළ පසු ත්‍රිමාණ සැලසුම සහ එය පෙන්වන වීඩියෝව නොමිලේ ලබා දෙමු. මුල් දුරකථන හෝ WhatsApp සාකච්ඡාව නොමිලේ.</p><a href={consult} data-contact-placement="home_sinhala" target="_blank" rel="noopener noreferrer">WhatsApp මඟින් විමසන්න →</a></details>
+  <section class="investment section" id="investment"><div class="wrap investment-grid">
+    <div><p class="eyebrow">Investment & inclusions</p><h2>What does a complete<br/><em>renovation cost?</em></h2><p class="price">LKR 1.5 million</p><p class="price-label">Average complete bathroom renovation price</p><p>Every bathroom is custom. Final pricing depends on size, site conditions, layout, materials and selected fixtures. The average is not a fixed package or a starting price.</p><a class="text-link" href="/pricing-guide">Explore pricing and scope →</a><a class="text-link" href={SCOPE_GUIDE_URL}>Read the complete inclusions guide →</a><a class="text-link" href="/blog/bathroom-renovation-cost-sri-lanka">Compare renovation quotations →</a><p class="note">See the <a href="/projects/nawala-complete-bathroom-renovation">documented Nawala renovation</a> for an actual project investment and scope, not a fixed-price offer.</p><a class="primary" data-funnel="site_visit_interest" href="/book-site-inspection">Request a LKR 10,000 site visit →</a><p class="note">Includes measurements, a layout plan and a written quotation. Sending an enquiry does not confirm a booking or payment.</p></div>
+    <div class="inclusions"><h3>What a complete renovation typically includes</h3><ul>{inclusions.map(item=><li><span aria-hidden="true">✓</span>{item}</li>)}</ul><small>Exact quantities, selections, allowances and exclusions are confirmed in your written quotation.</small></div>
+  </div></section>
   <section class="wrap section" id="our-process">
     <header><div><p class="eyebrow">Our renovation process</p><h2>From the old room<br/><em>to your new bathroom.</em></h2></div><p>A coordinated process with quality checks before critical work is concealed.</p></header>
     <div class="process-grid">{steps.map(([n,title,copy])=><article><span class="number">{n}</span><h3>{title}</h3><p>{copy}</p></article>)}</div>
@@ -74,10 +118,6 @@ const consult = waLink('Hi BathSpace, I would like to discuss my bathroom renova
       </div>
     </div>
   </section>
-  <section class="investment section" id="investment"><div class="wrap investment-grid">
-    <div><p class="eyebrow">Investment & inclusions</p><h2>Know what you<br/><em>are investing in.</em></h2><p class="price">LKR 1,500,000</p><p class="price-label">Average complete bathroom renovation price</p><p>Every bathroom is custom. Final pricing depends on size, site conditions, layout, materials and selected fixtures. The average is not a fixed package or a starting price.</p><a class="text-link" href="/pricing-guide">Explore pricing and scope →</a><a class="text-link" href={SCOPE_GUIDE_URL}>Read the complete inclusions guide →</a><a class="text-link" href="/blog/bathroom-renovation-cost-sri-lanka">Compare renovation quotations →</a><p class="note">See the <a href="/projects/nawala-complete-bathroom-renovation">documented Nawala renovation</a> for an actual project investment and scope, not a fixed-price offer.</p><a class="primary" data-funnel="site_visit_interest" href="/book-site-inspection">Request a LKR 10,000 site visit →</a><p class="note">Includes measurements, a layout plan and a written quotation. Sending an enquiry does not confirm a booking or payment.</p></div>
-    <div class="inclusions"><h3>What a complete renovation typically includes</h3><ul>{inclusions.map(item=><li><span aria-hidden="true">✓</span>{item}</li>)}</ul><small>Exact quantities, selections, allowances and exclusions are confirmed in your written quotation.</small></div>
-  </div></section>
   <section class="wrap section"><header><div><p class="eyebrow">Materials & brands</p><h2>Quality you can name.</h2></div><p>We specify the actual products for your bathroom and agree alternatives before purchasing. Final selections depend on the quotation.</p></header>
     <div class="brands">{brands.map(([name,role])=><div><strong>{name}</strong><span>{role}</span></div>)}</div>
     <a class="text-link" href="/materials-brands">Explore materials and systems →</a>
@@ -89,14 +129,14 @@ const consult = waLink('Hi BathSpace, I would like to discuss my bathroom renova
 <style>
 .wrap{width:min(1180px,calc(100% - 48px));margin-inline:auto}
 .section{padding-block:clamp(48px,7vw,90px);border-top:1px solid #d9d7ce;scroll-margin-top:90px}
-.hero{text-align:center;padding-block:clamp(32px,5vw,68px)}
+.hero{text-align:center;padding-block:clamp(24px,4vw,48px)}
 .hero-copy{max-width:980px;margin-inline:auto}
 .hero-copy .intro{margin-inline:auto;text-wrap:pretty}
 .hero h1{text-wrap:balance}
-.actions,.trust{justify-content:center}
+.actions{justify-content:center}
 #home-projects,#home-ongoing-projects{scroll-margin-top:96px}
 .hero h1{font:500 clamp(42px,5vw,68px)/1.02 var(--lx-serif);letter-spacing:-.04em;color:#303b30;margin:0 0 22px}
-.hero em,h2 em{font-weight:400;color:#6d7963}
+.hero em,h2 em{font-weight:400;color:#55684f}
 .eyebrow{text-transform:uppercase;letter-spacing:.14em;font-size:11px;font-weight:650;color:#4d5e48;margin:0 0 16px}
 .intro{font-size:clamp(16px,1.6vw,19px);max-width:56ch}
 .note,small{font-size:12px;line-height:1.6;color:#626b5e;display:block;margin-top:10px}
@@ -104,8 +144,6 @@ const consult = waLink('Hi BathSpace, I would like to discuss my bathroom renova
 .primary,.secondary{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:14px 19px;min-height:48px;text-decoration:none;border:1px solid #334b39;border-radius:4px;font-weight:650;font-size:14px}
 .primary{background:#334b39;color:white}
 .secondary{background:transparent;color:#334b39}
-.trust{display:flex;flex-wrap:wrap;gap:8px 15px;margin-top:20px;font-size:12px;color:#50604b}
-.trust span{white-space:nowrap}
 h2{font:500 clamp(32px,4.3vw,62px)/1.08 var(--lx-serif);letter-spacing:-.028em;margin:0 0 20px;color:#303b30}
 h3{font:500 clamp(20px,2vw,26px)/1.25 var(--lx-serif);margin:10px 0;color:#303b30}
 p{line-height:1.7;color:#566151;margin:0 0 12px;font-size:16px}
@@ -149,9 +187,7 @@ a:focus-visible{outline:3px solid #af8251;outline-offset:4px}
 .hero-copy .intro{font-size:16px}
 .actions{gap:9px;margin-top:18px}
 .hero h1{margin-bottom:16px;font-size:clamp(31px,8.4vw,50px)}
-.trust{gap:4px 12px}
 .actions a{width:100%}
-.trust{margin-top:14px}
 .section header{display:block}
 .process-grid{grid-template-columns:1fr 1fr}
 .quality,.journal .pillar-grid{grid-template-columns:1fr}
@@ -161,25 +197,16 @@ a:focus-visible{outline:3px solid #af8251;outline-offset:4px}
 @media(max-width:380px){.inclusions ul,.process-grid{grid-template-columns:1fr}}
 
 .free-chat{display:inline-block;font-size:14px;font-weight:650;margin-top:15px}
-.budget-quick{display:flex;align-items:center;justify-content:space-between;gap:20px;background:#e9ece3;border:1px solid #c9d1c4;padding:20px 24px;margin-block:0 18px}
-.budget-quick .eyebrow{display:block;margin-bottom:5px}
-.budget-quick strong{font:500 clamp(28px,4vw,42px)/1.1 var(--lx-serif);color:#334b39}
-.budget-quick p{font-size:14px;margin:6px 0 0}
 .sinhala-summary{padding:12px 0 20px;font-family:var(--lx-sinhala),system-ui,sans-serif;font-size:14px}
 .sinhala-summary summary{cursor:pointer;color:#334b39}
 .sinhala-summary p{margin-top:12px;font-size:14px}
 .proof-strip,.programme{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:28px;padding:20px 0;border-top:1px solid #c9d1c4}
 .proof-strip p,.programme p,.quality-proof p{font-size:14px}
 .proof-strip a,.programme a,.quality-proof a{font-size:14px;font-weight:650}
-.problem-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:24px 0}
-.problem-grid article{background:#f7f5ed;border:1px solid #c9d1c4;padding:18px}
-.problem-grid h3{margin-top:0}
-.problem-grid p{font-size:14px;margin-bottom:0}
 .quality-proof{border-top:1px solid #aab7a4;padding-top:20px;margin-top:25px}
 .quality-proof a{display:inline-block;margin-right:16px}
-@media(max-width:800px){.budget-quick{display:grid;grid-template-columns:1fr}
-.budget-quick a{width:100%}
-.proof-strip,.programme,.problem-grid{grid-template-columns:1fr;gap:14px}}
+@media(max-width:800px){
+.proof-strip,.programme{grid-template-columns:1fr;gap:14px}}
 .closing{margin-bottom:-5rem}
 
 @media(max-width:800px){.process-grid{grid-template-columns:1fr;gap:0}
@@ -188,4 +215,35 @@ a:focus-visible{outline:3px solid #af8251;outline-offset:4px}
 .process-grid p{grid-column:2;margin:0}
 .pillar-grid.quality{gap:0}
 .section{padding-block:40px}}
+.assurance{background:#263b30;padding-block:clamp(26px,4vw,46px);scroll-margin-top:96px}
+.assurance .eyebrow{font:650 12px/1.5 var(--lx-sans);letter-spacing:.15em;color:#e7d4aa;margin:0 0 22px}
+.cover-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.cover-grid article{padding-inline:clamp(18px,3vw,42px);border-left:1px solid #627569}
+.cover-grid article:first-child{padding-left:0;border:0}
+.cover-grid article:last-child{padding-right:0}
+.cover-grid strong{display:block;font:400 clamp(42px,5vw,62px)/1.06 var(--lx-serif);letter-spacing:-.04em;color:#f3dfb3}
+.cover-grid h3{color:#fffaf0;margin:9px 0 6px}
+.cover-grid p,.terms{color:#e2e9e0;font-size:15px;line-height:1.6;margin:0}
+.terms{border-top:1px solid #627569;padding-top:16px;margin-top:24px;font-size:13px}
+.terms a{color:#fffaf0;font-weight:600}
+.benefit-grid{display:grid;grid-template-columns:1fr 1fr;gap:clamp(24px,5vw,68px);align-items:start}
+.benefit-grid p+h3{margin-top:24px}
+.water-detail{background:#e9ece3;padding:clamp(18px,3vw,32px)}
+.water-detail h3{margin-top:0}
+.water-detail ol{padding-left:1.35em;line-height:1.6;color:#394c3c}
+.water-detail li+li{margin-top:10px}
+.heights{display:grid;grid-template-columns:1fr 1fr;margin:20px 0 0;border-top:1px solid #aab7a4;padding-top:14px;gap:12px}
+.heights dt{font-size:14px}
+.heights dd{margin:0;font:500 32px/1.3 var(--lx-serif);color:#294333}
+.value-links{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+@media(max-width:800px){
+  .cover-grid,.benefit-grid{grid-template-columns:1fr}
+  .cover-grid article{display:grid;grid-template-columns:clamp(86px,25vw,136px) 1fr;gap:14px;padding:16px 0;border:0;border-top:1px solid #627569}
+  .cover-grid article:first-child{padding-top:0}
+  .cover-grid article:last-child{padding-bottom:0}
+  .cover-grid strong{font-size:clamp(26px,7vw,38px);white-space:nowrap}
+  .cover-grid h3{font-size:19px;margin:0 0 4px}
+  .cover-grid p{font-size:14px}
+  .value-links a{flex:1 1 210px}
+}
 </style>

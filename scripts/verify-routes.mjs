@@ -90,8 +90,20 @@ if (home.includes('fonts.googleapis.com') || home.includes('fonts.gstatic.com'))
 if (!main || /<(?:img|picture|video|iframe)\b/i.test(main) || /<link\b[^>]*\bas=["']image["']/i.test(home)) {
   throw Error('Homepage must render without photos, embeds or image preloads');
 }
-for(const marker of ['Without the renovation headaches','LKR 1.5 million','id="investment"','href="/projects#pj-completed-title"','Completed Projects','href="/projects#pj-ongoing-title"','How long will it take?','Pay against agreed milestones','lx-quick-contact','pricing_section_view','whatsapp_contact_click','site_visit_interest']){
+for(const marker of ['See your bathroom in 3D','LKR 1.5 million','id="investment"','href="/projects#pj-completed-title"','Completed Projects','href="/projects#pj-ongoing-title"','How long will it take?','Pay against agreed milestones','lx-quick-contact','pricing_section_view','whatsapp_contact_click','site_visit_interest']){
  if(!home.includes(marker))throw Error('Homepage funnel content missing: '+marker);
+}
+// Keep the service benefits before the first visible price, including on mobile.
+const beforePrice = main.split('LKR')[0].replace(/<[^>]*>/g, ' ').replace(/\s+/g,' ');
+for (const benefit of ['10 years Plumbing','10 years Waterproofing','3 years Overall workmanship','pressure-test','flood-test','construction grout','fibre mesh','two-component waterproofing','1 metre','7 feet','Free 3D design and video walkthrough','specialist tradespeople']) {
+  if (!beforePrice.includes(benefit)) throw Error('Missing benefit before pricing: '+benefit);
+}
+for (const route of ['','how-we-build','faq','warranty-aftercare','warranty-terms']) {
+  const html = readFileSync(join('dist',route,'index.html'),'utf8');
+  const visible = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1] ?? '';
+  if (/24[- ]months?/i.test(html) || !visible.includes('10 years') || !visible.includes('3 years')) {
+    throw Error('Check the public warranty periods on /'+route);
+  }
 }
 for(const route of ['overseas-bathroom-renovation','book-site-inspection']){
  const html=readFileSync(join('dist',route,'index.html'),'utf8');

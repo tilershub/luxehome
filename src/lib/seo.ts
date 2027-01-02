@@ -4,7 +4,7 @@
    engines resolve "BathSpace", "LUXEhome" and "LUXEhome (Pvt) Ltd"
    to the same company.
    ============================================================ */
-import { PROJECT_INITIATION, SITE_URL, WHATSAPP_NUMBER, YOUTUBE_URL } from './luxe-config';
+import { WARRANTY_SUMMARY, PROJECT_INITIATION, SITE_URL, WHATSAPP_NUMBER, YOUTUBE_URL } from './luxe-config';
 
 export const ORG_ID = `${SITE_URL}/#business`;
 export const WEBSITE_ID = `${SITE_URL}/#website`;
@@ -23,7 +23,7 @@ export const businessSchema = {
   logo: `${SITE_URL}/apple-touch-icon.png`,
   image: `${SITE_URL}/og-bathroom.jpg`,
   description:
-    'Complete bathroom renovation company in Sri Lanka. One accountable team handles design, 3D visuals, plumbing, electrical, waterproofing, tiling, fixtures and handover, with a 24-month workmanship warranty.',
+    `Complete bathroom renovation in Sri Lanka, from 3D design and video walkthrough to construction and handover. ${WARRANTY_SUMMARY}`,
   telephone: `+${WHATSAPP_NUMBER}`,
   priceRange: 'Average project price: LKR 1,500,000 per bathroom',
   currenciesAccepted: 'LKR',
