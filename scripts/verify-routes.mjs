@@ -84,6 +84,9 @@ for(const route of ssrRoutes)if(!bundle.includes('"route":"'+route+'"'))throw Er
 // Check the actual static entry point, not strings shared by unrelated worker pages.
 const home = readFileSync(join('dist','index.html'),'utf8');
 const main = home.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1];
+if (home.includes('fonts.googleapis.com') || home.includes('fonts.gstatic.com')) {
+  throw Error('Homepage should use system fonts');
+}
 if (!main || /<(?:img|picture|video|iframe)\b/i.test(main) || /<link\b[^>]*\bas=["']image["']/i.test(home)) {
   throw Error('Homepage must render without photos, embeds or image preloads');
 }
