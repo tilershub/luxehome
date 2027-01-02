@@ -25,7 +25,7 @@ export default defineConfig({
     sitemap({
       // Info pages render through the on-demand [page] route, so the sitemap
       // integration cannot discover them on its own.
-      customPages: ['', ...INFO_PAGE_SLUGS, 'bathroom-renovation-gampaha', 'bathroom-designs'].map((slug) => `https://luxehome.lk/${slug}`),
+      customPages: [...INFO_PAGE_SLUGS, 'bathroom-renovation-gampaha', 'bathroom-designs'].map((slug) => `https://luxehome.lk/${slug}`),
       // Exclude utility pages and routes that only 301 elsewhere: a redirect in
       // the sitemap wastes crawl budget and Search Console flags it.
       filter: (page) => !page.includes('/admin') && !/\/(?:connect|upload)(?:\/|$)/.test(new URL(page).pathname) && !/^\/(?:blog|projects|shop)\/[^/]+\/?$/.test(new URL(page).pathname) && ![

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 // Prerendered routes must exist as files in dist/.
 const staticRoutes = [
-  '/blog', '/shop', '/team', '/how-we-build', '/overseas-bathroom-renovation', '/contact', '/book-site-inspection', '/pricing-guide', '/faq', '/how-it-works', '/bathroom-renovation', '/materials-brands', '/warranty-aftercare', '/terms', '/warranty-terms', '/payment-cancellation', '/about', '/thank-you', '/cart',
+  '/', '/blog', '/shop', '/team', '/how-we-build', '/overseas-bathroom-renovation', '/contact', '/book-site-inspection', '/pricing-guide', '/faq', '/how-it-works', '/bathroom-renovation', '/materials-brands', '/warranty-aftercare', '/terms', '/warranty-terms', '/payment-cancellation', '/about', '/thank-you', '/cart',
   '/admin', '/admin/cms', '/admin/cms/projects',
   '/admin/operations', '/admin/operations/tasks', '/admin/sites', '/admin/finance', '/admin/quote',
   ...['sales', 'visits', 'quotes', 'diary', 'materials', 'people', 'tasks', 'marketing', 'documents', 'activity', 'setup'].map((m) => `/admin/desk/${m}`),
@@ -19,7 +19,7 @@ const staticRoutes = [
 // appear in dist/ — they are served by the worker, so verify it was built and
 // that each page module made it into the bundle.
 const ssrRoutes = [
-  '/', '/bathroom-designs', '/bathroom-renovation-gampaha',
+  '/bathroom-designs', '/bathroom-renovation-gampaha',
   '/projects', '/projects/[slug]', '/content-sitemap.xml',
   '/api/mcp', '/api/upload', '/api/files', '/api/oauth/token', '/api/oauth/revoke', '/api/oauth/approve',
   '/.well-known/oauth-authorization-server', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/api/mcp',
@@ -36,7 +36,7 @@ const media=JSON.parse(readFileSync('src/data/public-media-manifest.json','utf8'
 staticRoutes.push(...catalogue.posts.map(p=>'/blog/'+p.slug),...catalogue.shop.filter(p=>p.slug).map(p=>'/shop/'+p.slug),...['bathroom-renovation-guide-sri-lanka','bathroom-renovation-cost-sri-lanka','bathroom-renovation-process','bathroom-waterproofing','bathroom-plumbing','bathroom-design-sri-lanka','what-is-included-in-1-5-million-bathroom-renovation'].map(s=>'/blog/'+s));
 for(const url of media.assets)if(!existsSync('dist'+url))throw Error('Missing static recovered media '+url);
 // A generated file would be served instead of the live page or sitemap.
-for(const file of ['index.html','content-sitemap.xml','projects','connect','upload'])if(existsSync(join('dist',file)))throw Error('A static file shadows a live route: '+file);
+for(const file of ['content-sitemap.xml','projects','connect','upload'])if(existsSync(join('dist',file)))throw Error('A static file shadows a live route: '+file);
 if(readFileSync('src/lib/luxe.ts','utf8').includes('public-projects.json'))throw Error('Projects must be read from the database, not from a snapshot');
 const missing = staticRoutes.filter((route) =>
   !existsSync(join('dist', route.slice(1), 'index.html'))
@@ -81,11 +81,17 @@ console.log(`Verified ${staticRoutes.length} prerendered routes and ${ssrRoutes.
 // Live pages are not files, so check what was compiled into the worker.
 const bundle=readdirSync(worker,{recursive:true}).filter(f=>/\.m?js$/.test(f)).map(f=>readFileSync(join(worker,f),'utf8')).join('\n');
 for(const route of ssrRoutes)if(!bundle.includes('"route":"'+route+'"'))throw Error('Server route missing from the worker: '+route);
-for(const marker of ['Without the renovation headaches','LKR 1.5 million','id="investment"','Recently completed','ordered by documented completion date','home-ongoing-projects','Ongoing projects.','How long will it take?','Pay against agreed milestones','lx-quick-contact','pricing_section_view','whatsapp_contact_click','site_visit_interest']){
- if(!bundle.includes(marker))throw Error('Homepage funnel content missing: '+marker);
+// Check the actual static entry point, not strings shared by unrelated worker pages.
+const home = readFileSync(join('dist','index.html'),'utf8');
+const main = home.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1];
+if (!main || /<(?:img|picture|video|iframe)\b/i.test(main) || /<link\b[^>]*\bas=["']image["']/i.test(home)) {
+  throw Error('Homepage must render without photos, embeds or image preloads');
+}
+for(const marker of ['Without the renovation headaches','LKR 1.5 million','id="investment"','href="/projects#pj-completed-title"','Completed Projects','href="/projects#pj-ongoing-title"','How long will it take?','Pay against agreed milestones','lx-quick-contact','pricing_section_view','whatsapp_contact_click','site_visit_interest']){
+ if(!home.includes(marker))throw Error('Homepage funnel content missing: '+marker);
 }
 for(const route of ['overseas-bathroom-renovation','book-site-inspection']){
  const html=readFileSync(join('dist',route,'index.html'),'utf8');
  if(!html.includes('wa.me/')||!html.includes('lx-quick-contact'))throw Error('Contact route unavailable: '+route);
 }
-console.log('Verified homepage confidence funnel, pricing, project proof and persistent contact.');
+console.log('Verified homepage confidence funnel, pricing, project links and persistent contact.');
